@@ -4,6 +4,28 @@ Copy the matching block into **Developer Dashboard → Quick Notes → Package �
 
 ---
 
+## v1.8.0 — paste into dashboard (English)
+
+```
+• New bottom tab bar — Notes, Inbox, this page and Trash each get their own tab
+• The top of the popup is now just New Note, search and your folders
+• Rate Quick Notes any time from Settings
+• Keyboard shortcuts moved into Settings — Ctrl+Shift+Q, Ctrl+N, / and Esc all still work
+• Fixes: the clear-search button now sits inside the search field
+```
+
+## v1.8.0 — Romanian (pentru suport / notele tale)
+
+```
+• Bară de taburi jos — Notes, Inbox, pagina curentă și Trash, fiecare cu tabul lui
+• Sus rămân doar New Note, căutarea și folderele
+• Poți evalua extensia oricând, din Settings
+• Scurtăturile au trecut în Settings — Ctrl+Shift+Q, Ctrl+N, / și Esc funcționează la fel
+• Corecții: butonul de golire a căutării stă acum în interiorul câmpului
+```
+
+---
+
 ## v1.7.2 — paste into dashboard (English)
 
 ```
