@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { site, SITE_URL } from "@/lib/site";
+import { site } from "@/lib/site";
 
 /**
  * The privacy policy lives here rather than on GitHub Pages so its URL survives
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   title: "Privacy Policy — Quick Notes",
   description:
     "Quick Notes stores your notes locally in your browser. What stays on your device, what leaves it, and when.",
-  alternates: { canonical: `${SITE_URL}/privacy` }
+  alternates: { canonical: "/privacy" }
 };
 
 const LOCAL_STORAGE = [

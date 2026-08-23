@@ -11,8 +11,13 @@ export const CONTACT_MAILTO = "mailto:quicknotes.extension@gmail.com" as const;
  * Canonical origin, shared by the metadata, sitemap and robots routes so they
  * cannot drift apart. Set NEXT_PUBLIC_SITE_URL to point a deploy elsewhere.
  */
-export const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://getquicknotes.vercel.app";
+const rawSiteUrl = (
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://getquicknotes.vercel.app"
+).trim();
+
+export const SITE_URL = rawSiteUrl.endsWith("/")
+  ? rawSiteUrl.slice(0, -1)
+  : rawSiteUrl;
 
 export const site = {
   name: "Quick Notes",
