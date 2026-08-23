@@ -1,9 +1,6 @@
 import { site } from "@/lib/site";
 
 export function Privacy() {
-  const privacyHref = site.urls.privacy.startsWith("REPLACE_WITH_")
-    ? "#"
-    : site.urls.privacy;
 
   return (
     <section
@@ -30,16 +27,12 @@ export function Privacy() {
                 your browser. Page context and review status never leave your
                 device unless you export a backup yourself.
               </p>
-              {!site.urls.privacy.startsWith("REPLACE_WITH_") && (
-                <a
-                  href={privacyHref}
-                  className="mt-6 inline-flex text-sm font-medium text-violet-300 underline-offset-4 hover:text-violet-200 hover:underline"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Read the full privacy policy →
-                </a>
-              )}
+              <a
+                href={site.urls.privacy}
+                className="mt-6 inline-flex text-sm font-medium text-violet-300 underline-offset-4 hover:text-violet-200 hover:underline"
+              >
+                Read the full privacy policy →
+              </a>
             </div>
             <ul className="grid gap-3 text-sm text-slate-200">
               <li className="rounded-xl border border-white/12 bg-white/[0.04] px-4 py-3">

@@ -25,10 +25,6 @@ function FooterLink({
 }
 
 export function Footer() {
-  const privacyHref = site.urls.privacy.startsWith("REPLACE_WITH_")
-    ? "#privacy"
-    : site.urls.privacy;
-
   return (
     <footer className="border-t border-white/5 bg-[#050810] py-10 sm:py-12">
       <div className="mx-auto flex max-w-6xl flex-col gap-8 px-5 lg:flex-row lg:items-start lg:justify-between lg:px-8">
@@ -44,16 +40,7 @@ export function Footer() {
         >
           <FooterLink href={CHROME_WEB_STORE_URL} label="Chrome Web Store" />
           <FooterLink href={EDGE_ADDONS_URL} label="Microsoft Edge Add-ons" />
-          {!site.urls.privacy.startsWith("REPLACE_WITH_") ? (
-            <FooterLink href={privacyHref} label="Privacy Policy" />
-          ) : (
-            <a
-              href="#privacy"
-              className="text-slate-400 transition-colors hover:text-white"
-            >
-              Privacy Policy
-            </a>
-          )}
+          <FooterLink href={site.urls.privacy} label="Privacy Policy" />
           <a
             href={CONTACT_MAILTO}
             className="text-slate-400 transition-colors hover:text-white"

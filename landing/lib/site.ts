@@ -23,9 +23,7 @@ export const site = {
   urls: {
     chrome: CHROME_WEB_STORE_URL,
     edge: EDGE_ADDONS_URL,
-    privacy:
-      process.env.NEXT_PUBLIC_PRIVACY_POLICY_URL ??
-      "REPLACE_WITH_PRIVACY_POLICY_URL",
+    privacy: process.env.NEXT_PUBLIC_PRIVACY_POLICY_URL ?? `${SITE_URL}/privacy`,
     contactEmail: "quicknotes.extension@gmail.com",
   },
 } as const;

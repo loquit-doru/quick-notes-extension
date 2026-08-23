@@ -20,7 +20,7 @@ having. Expect the SEO half to pay off over months, not days.
 | Website | https://getquicknotes.vercel.app |
 | Chrome Web Store | https://chromewebstore.google.com/detail/quick-notes/nompejhpnnehhnedkgklfgpdgcfhkfem |
 | Edge Add-ons | https://microsoftedge.microsoft.com/addons/detail/bpflnjinelkgbnbbjjddggnahdjhmadn |
-| Privacy policy | https://loquit-doru.github.io/quick-notes-extension/privacy.html |
+| Privacy policy | https://getquicknotes.vercel.app/privacy |
 | Support | quicknotes.extension@gmail.com |
 | Platforms | Chrome, Edge, and other Chromium browsers |
 | Pricing | Free with a 10-note limit; Pro $2.99 one-time, no subscription |
