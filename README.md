@@ -4,6 +4,8 @@ An offline notepad for Chrome and Microsoft Edge. Write in your browser without 
 
 [Try the interactive demo](https://getquicknotes.vercel.app/?utm_source=github&utm_medium=readme&utm_campaign=clip181#demo) · [Chrome Web Store](https://chromewebstore.google.com/detail/quick-notes/nompejhpnnehhnedkgklfgpdgcfhkfem) · [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/quick-notes/bpflnjinelkgbnbbjjddggnahdjhmadn)
 
+[Copy five free browser note templates](note-templates.md) for research, video lessons, comparing options and picking up where you left off.
+
 ## Save the quote. Keep the source.
 
 The demo previews Quick Notes 1.8.1. Check the version on your store listing for feature availability.
