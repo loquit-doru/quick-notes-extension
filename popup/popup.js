@@ -16,7 +16,7 @@ import {
   countNeedsReview,
   isArchivedNote,
   isBrowsableNote,
-  noteMatchesQuery
+  rankNotesByQuery
 } from '../shared/note-filters.js';
 import { noteMatchesCurrentPage, noteMatchesCurrentDomain } from '../shared/url-utils.js';
 import { getCurrentTabContext } from '../shared/tab-context.js';
@@ -1767,7 +1767,9 @@ async function searchNotes(query) {
   if (elements.clearSearch) elements.clearSearch.style.display = 'block';
 
   // allNotesCache is kept current by db.onChange, so there is nothing to re-read.
-  const searched = allNotesCache.filter((note) => noteMatchesQuery(note, query));
+  // Ranked, not just filtered: applyListFilters below only filters, so the
+  // order set here is the order the user sees.
+  const searched = rankNotesByQuery(allNotesCache, query);
   const scopeByFolder =
     listViewFilter !== 'needs-review' &&
     listViewFilter !== 'archived' &&

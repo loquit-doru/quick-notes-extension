@@ -73,15 +73,20 @@ const ENTITIES = [
  * "&lt;div"). Tags come out first, then the escapes go back in — the other
  * order would strip the user's own angle brackets.
  */
+/** Tags out first, then escapes back in - the other order eats the user's own angle brackets. */
+function plainText(value) {
+  if (!value) return '';
+  let text = String(value).replace(/<[^>]*>/g, ' ');
+  for (const [pattern, char] of ENTITIES) text = text.replace(pattern, char);
+  return text.replace(/\s+/g, ' ').trim();
+}
+
 export function searchableText(note) {
   if (!note) return '';
   const tasks = Array.isArray(note.tasks) ? note.tasks.map((task) => task?.text) : [];
-  let text = [note.title, note.content, ...tasks, note.contextUrl, note.contextTitle]
-    .filter(Boolean)
-    .join(' ')
-    .replace(/<[^>]*>/g, ' ');
-  for (const [pattern, char] of ENTITIES) text = text.replace(pattern, char);
-  return text.replace(/\s+/g, ' ').trim();
+  return plainText(
+    [note.title, note.content, ...tasks, note.contextUrl, note.contextTitle].filter(Boolean).join(' ')
+  );
 }
 
 /** Case-insensitive match over everything the note displays. An empty query filters nothing. */
@@ -90,4 +95,53 @@ export function noteMatchesQuery(note, query) {
   if (!q) return true;
   if (!note) return false;
   return searchableText(note).toLowerCase().includes(q);
+}
+
+
+// Where the query was found, most telling first. A note titled "Invoice" is
+// what someone typing "invoice" wants; one that mentions it in paragraph four
+// is a fallback.
+const SCORE_TITLE_EXACT = 100;
+const SCORE_TITLE_PREFIX = 80;
+const SCORE_TITLE = 60;
+const SCORE_TASK = 40;
+const SCORE_BODY = 20;
+const SCORE_CONTEXT = 10;
+// A query can straddle two fields ("groceries bread" over a title and a body)
+// and then no single field holds it, but searchableText does. Scoring it last
+// rather than zero keeps the result set exactly what noteMatchesQuery accepts.
+const SCORE_SPANNING = 5;
+
+function scoreNoteMatch(note, q) {
+  const title = plainText(note.title).toLowerCase();
+  if (title === q) return SCORE_TITLE_EXACT;
+  if (title && title.startsWith(q)) return SCORE_TITLE_PREFIX;
+  if (title.includes(q)) return SCORE_TITLE;
+
+  const tasks = Array.isArray(note.tasks) ? note.tasks : [];
+  if (tasks.some((task) => plainText(task?.text).toLowerCase().includes(q))) return SCORE_TASK;
+  if (plainText(note.content).toLowerCase().includes(q)) return SCORE_BODY;
+
+  const context = plainText([note.contextTitle, note.contextUrl].filter(Boolean).join(' ')).toLowerCase();
+  if (context.includes(q)) return SCORE_CONTEXT;
+
+  return searchableText(note).toLowerCase().includes(q) ? SCORE_SPANNING : 0;
+}
+
+/**
+ * Matching notes, best match first.
+ *
+ * Ties fall back to the order they arrived in, which the caller has already
+ * sorted by pinned and by date - so pinning still decides whenever relevance
+ * cannot. The index tiebreak is explicit rather than leaning on sort stability.
+ */
+export function rankNotesByQuery(notes, query) {
+  const list = Array.isArray(notes) ? notes : [];
+  const q = (query || '').trim().toLowerCase();
+  if (!q) return list.slice();
+  return list
+    .map((note, index) => ({ note, index, score: note ? scoreNoteMatch(note, q) : 0 }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map((entry) => entry.note);
 }

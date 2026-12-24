@@ -61,3 +61,21 @@ test('the list fades at the bottom only while there is more to scroll to', async
   await expect(main).not.toHaveClass(/has-more/);
   expect(await main.evaluate((el) => getComputedStyle(el).maskImage)).toBe('none');
 });
+
+
+test('search puts the best match first, even over a pinned note', async ({ popupPage: p, extensionId }) => {
+  // The pinned note matches only in its body. Before ranking it came first
+  // regardless, because the list sorts pinned-then-recent and search only
+  // filtered that order - so the note actually titled 'Invoice' sat below it.
+  await p.setViewportSize({ width: 400, height: 600 });
+  await seedNotes(p, [
+    { id: 'pinned-body', title: 'Weekly errands', content: 'remember to send the invoice', pinned: true },
+    { id: 'exact-title', title: 'Invoice', content: 'nothing else here' }
+  ]);
+  await p.goto(popupUrl(extensionId));
+  await waitForPopupReady(p, { foldersVisible: false });
+
+  await p.locator('#searchInput').fill('invoice');
+  await expect(p.locator('.note-card')).toHaveCount(2);
+  await expect(p.locator('.note-card').first()).toHaveAttribute('data-id', 'exact-title');
+});
