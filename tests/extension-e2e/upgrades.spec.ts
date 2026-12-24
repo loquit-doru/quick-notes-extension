@@ -45,8 +45,14 @@ test('worker backs up unfinished edits after all popup pages close and preserves
   await p.locator('#settingsBtn').click();
   await expect(p.locator('#settingsModal')).toBeVisible();
   await expect(p.locator('#restoreLocalBackupBtn')).toBeVisible();
-  p.once('dialog', dialog => dialog.accept());
-  await p.locator('#restoreLocalBackupBtn').click();
+  // Restoring replaces notes, so it now uses the same two-step confirm as the
+  // other destructive actions: the first click only arms it. A native dialog
+  // could not be translated and can close a side panel out from under the user.
+  const restore = p.locator('#restoreLocalBackupBtn');
+  await restore.click();
+  await expect(restore).toHaveClass(/btn-confirming/);
+  await expect(p.locator('.note-card-preview')).toHaveCount(0);
+  await restore.click();
   await expect(p.locator('.note-card-preview')).toHaveText('Last keystroke');
 });
 

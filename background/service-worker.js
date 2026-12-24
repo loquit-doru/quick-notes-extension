@@ -107,6 +107,8 @@ async function persistExtensionPayPro(user) {
     payload.payerEmail = user.email.trim().toLowerCase();
   }
   await chrome.storage.local.set(payload);
+  // Best effort only: the unlock is already in local storage above. Sync can be
+  // off or over quota, and neither is a reason to fail a restore the user paid for.
   try {
     await chrome.storage.sync.set({ proUnlocked: true });
   } catch (_) {}

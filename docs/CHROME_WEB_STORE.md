@@ -58,7 +58,7 @@ Same contents and exclusions as [§2 Build upload zip](#2-build-upload-zip). Out
 2. Select the existing **Quick Notes** item (do **not** create a new listing).
 3. Go to **Package** (or **Build** → **Upload new package**, depending on UI).
 4. **Upload** `quick-notes-v1.8.1.zip`.
-5. In **What's new**, paste the English text from [`RELEASE_NOTES.md`](../RELEASE_NOTES.md) (v1.8.1 block).
+5. In **What's new**, paste the English text from [`RELEASE_NOTES.md`](../RELEASE_NOTES.md) (v1.8.2 block).
 6. **Privacy policy:** change the URL only if collection/sharing practices changed; otherwise leave as-is.
 7. **Permissions:** if `manifest.json` permissions did not change, justification text usually stays the same; Google may still re-review host/content scripts.
 8. Submit for review.

@@ -271,7 +271,13 @@ Error connecting to ExtensionPay.|Verbindung zu ExtensionPay fehlgeschlagen.|Err
 Checking...|Wird geprüft…|Comprobando…|Vérification…|Verifica…|Verificando…|Se verifică…
 Checking your Stripe email…|Stripe-E-Mail wird geprüft…|Comprobando tu correo de Stripe…|Vérification de votre e-mail Stripe…|Verifica dell'email Stripe…|Verificando seu e-mail da Stripe…|Se verifică emailul Stripe…
 Error checking license.|Lizenzprüfung fehlgeschlagen.|Error al comprobar la licencia.|Échec de la vérification de la licence.|Errore nel controllo della licenza.|Erro ao verificar a licença.|Verificarea licenței a eșuat.
-{x} devices|{x} Geräte|{x} dispositivos|{x} appareils|{x} dispositivi|{x} dispositivos|{x} dispozitive`.split('\n').map(line => {
+{x} devices|{x} Geräte|{x} dispositivos|{x} appareils|{x} dispositivi|{x} dispositivos|{x} dispozitive
+Permanently delete|Endgültig löschen|Eliminar definitivamente|Supprimer définitivement|Elimina definitivamente|Excluir definitivamente|Șterge definitiv
+Rename folder|Ordner umbenennen|Renombrar carpeta|Renommer le dossier|Rinomina cartella|Renomear pasta|Redenumește dosarul
+Delete folder|Ordner löschen|Eliminar carpeta|Supprimer le dossier|Elimina cartella|Excluir pasta|Șterge dosarul
+{x} tasks done|{x} Aufgaben erledigt|{x} tareas hechas|{x} tâches terminées|{x} attività completate|{x} tarefas concluídas|{x} sarcini rezolvate
+Restore failed. Retry|Wiederherstellung fehlgeschlagen. Erneut versuchen|Error al restaurar. Reintentar|Échec de la restauration. Réessayer|Ripristino fallito. Riprova|Falha ao restaurar. Tentar de novo|Restaurarea a eșuat. Reîncearcă
+Restore failed|Wiederherstellung fehlgeschlagen|Error al restaurar|Échec de la restauration|Ripristino fallito|Falha ao restaurar|Restaurarea a eșuat`.split('\n').map(line => {
   const values = line.split('|');
   return [values[0].toLowerCase(), values];
 }));
@@ -302,6 +308,8 @@ export function translateShell(value) {
     while (walker.nextNode()) {
       const node = walker.currentNode;
       if (node.data.trim() && node.parentElement && !node.parentElement.closest('script,style,svg,kbd')) {
+        // An <option> with no value attribute takes its value from its label, so
+        // pin the value before the label is translated. Not a no-op.
         if (node.parentElement.matches('option:not([value])')) node.parentElement.value = node.parentElement.value;
         node.data = translate(node.data);
       }

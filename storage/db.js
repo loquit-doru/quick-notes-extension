@@ -377,19 +377,6 @@ export async function togglePin(id) {
   return updateNote(id, { pinned: !note.pinned });
 }
 
-// Search notes
-export async function searchNotes(query) {
-  const notes = await getAllNotes();
-  const q = query.toLowerCase();
-  
-  return notes.filter(note => 
-    note.title?.toLowerCase().includes(q) ||
-    note.tasks?.some(t => t.text.toLowerCase().includes(q)) ||
-    note.content?.toLowerCase().includes(q) ||
-    note.contextUrl?.toLowerCase().includes(q) ||
-    note.contextTitle?.toLowerCase().includes(q)
-  );
-}
 
 // Export notes
 export async function exportNotes(format = 'json') {

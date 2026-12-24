@@ -7,15 +7,19 @@ Copy the matching block into **Developer Dashboard → Quick Notes → Package �
 ## v1.8.2 — paste into dashboard (English)
 
 ```
-• All in-app messages are now translated in German, Spanish, French, Italian, Portuguese and Romanian — including the free limit and Pro notices, which had stayed in English
+• Search now matches what your notes show, not how they are stored — hidden formatting no longer matches, and clipped code is findable again
+• Every in-app message is translated in German, Spanish, French, Italian, Portuguese and Romanian — the free limit and Pro notices included
+• Restoring an auto-backup now asks for a second click instead of a browser dialog
 • Fixed: the licence restore screen showed Romanian text to everyone, whatever their language
 ```
 
 ## v1.8.2 — Romanian (pentru suport / notele tale)
 
 ```
-• Toate mesajele din extensie sunt acum traduse în germană, spaniolă, franceză, italiană, portugheză și română — inclusiv cele despre limita gratuită și Pro, care rămăseseră în engleză
-• Corecții: ecranul de restaurare a licenței arăta text în română tuturor, indiferent de limbă
+• Căutarea se uită la ce arată notițele, nu la cum sunt stocate — gata cu potrivirile pe formatare invizibilă, iar fragmentele de cod salvate se găsesc din nou
+• Toate mesajele din extensie sunt traduse în germană, spaniolă, franceză, italiană, portugheză și română — inclusiv cele despre limita gratuită și Pro
+• Restaurarea unei copii automate cere acum un al doilea clic, nu un dialog de browser
+• Corecții: ecranul de restaurare a licenței arăta text în română tuturor
 ```
 
 

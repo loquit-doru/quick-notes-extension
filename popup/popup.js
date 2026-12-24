@@ -15,7 +15,8 @@ import {
   applyListFilters as applyListFiltersPure,
   countNeedsReview,
   isArchivedNote,
-  isBrowsableNote
+  isBrowsableNote,
+  noteMatchesQuery
 } from '../shared/note-filters.js';
 import { noteMatchesCurrentPage, noteMatchesCurrentDomain } from '../shared/url-utils.js';
 import { getCurrentTabContext } from '../shared/tab-context.js';
@@ -1111,7 +1112,7 @@ function renderNotesList(filteredNotes = null) {
           </div>
           ${preview ? '<div class="note-card-preview">' + preview + '</div>' : ''}
           <div class="card-details">
-            ${total ? `<span class="task-count"><progress max="${total}" value="${done}" aria-label="Completed tasks"></progress>${done}/${total} tasks done</span>` : ''}
+            ${total ? `<span class="task-count"><progress max="${total}" value="${done}" aria-label="${t('Completed tasks')}"></progress>${t('{x} tasks done', done + '/' + total)}</span>` : ''}
             ${reminder ? `<span class="card-reminder">${icon('bell')}${new Date(reminder).toLocaleString(document.documentElement.lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>` : ''}
             ${note.contextUrl ? `<span class="note-card-context">${icon('link')}<span>${escapeHtml(getDomain(note.contextUrl))}</span></span>` : ''}
             <span class="note-card-date">${formatDate(note.updatedAt)}</span>
@@ -1674,7 +1675,7 @@ async function renderTrashList() {
           </div>
           <div class="trash-card-actions">
             <button class="btn-restore" data-id="${id}">Restore</button>
-            <button class="btn-delete-permanent" data-id="${id}" title="Permanently delete">${icon('trash')}</button>
+            <button class="btn-delete-permanent" data-id="${id}" title="${t('Permanently delete')}">${icon('trash')}</button>
           </div>
         </div>
       `;
@@ -1743,7 +1744,8 @@ async function searchNotes(query) {
 
   if (elements.clearSearch) elements.clearSearch.style.display = 'block';
 
-  const searched = await db.searchNotes(query);
+  // allNotesCache is kept current by db.onChange, so there is nothing to re-read.
+  const searched = allNotesCache.filter((note) => noteMatchesQuery(note, query));
   const scopeByFolder =
     listViewFilter !== 'needs-review' &&
     listViewFilter !== 'archived' &&
@@ -2222,7 +2224,9 @@ function setupBackupListeners() {
     downloadBtn.addEventListener('click', () => downloadFullBackup());
   }
   if (restoreBtn) {
-    restoreBtn.addEventListener('click', () => handleRestoreLocalBackup());
+    const restoreLabel = restoreBtn.innerHTML;
+    restoreBtn.addEventListener('click', () =>
+      twoStepConfirm(restoreBtn, restoreLabel, () => handleRestoreLocalBackup()));
   }
 }
 
@@ -2255,9 +2259,7 @@ async function updateBackupUI() {
 }
 
 async function handleRestoreLocalBackup() {
-  if (!confirm('Replace empty notes with your last auto-backup on this device?')) return;
-
-  const result = await backup.restoreFromLocalBackup(sanitizeHtml);
+    const result = await backup.restoreFromLocalBackup(sanitizeHtml);
   if (result.success) {
     await trackFunnelEvent('backup_restored_local', { source: 'auto_backup' });
     showToast(t('Restored {x} notes from auto-backup', result.count));
@@ -2266,7 +2268,7 @@ async function handleRestoreLocalBackup() {
     await updateBackupUI();
     await updateBackupSafetyBanner();
   } else {
-    showToast(result.error || 'Restore failed');
+    showToast(result.error || t('Restore failed'));
   }
 }
 
@@ -3121,8 +3123,8 @@ function renderFoldersList() {
     <div class="folder-item" data-id="${escapeHtml(f.id).replaceAll('"', '&quot;')}">
       <span class="folder-item-name">${escapeHtml(folderLabel(f))}</span>
       <div class="folder-item-actions">
-        <button class="btn-rename-folder" data-id="${escapeHtml(f.id).replaceAll('"', '&quot;')}" title="Rename folder" aria-label="Rename folder">${icon('edit')}</button>
-        <button class="btn-delete-folder" data-id="${escapeHtml(f.id).replaceAll('"', '&quot;')}" title="Delete folder" aria-label="Delete folder">${icon('trash')}</button>
+        <button class="btn-rename-folder" data-id="${escapeHtml(f.id).replaceAll('"', '&quot;')}" title="${t('Rename folder')}" aria-label="${t('Rename folder')}">${icon('edit')}</button>
+        <button class="btn-delete-folder" data-id="${escapeHtml(f.id).replaceAll('"', '&quot;')}" title="${t('Delete folder')}" aria-label="${t('Delete folder')}">${icon('trash')}</button>
       </div>
     </div>
   `).join('') || '<p style="color: var(--text-muted); font-size: 12px; padding: 10px;">No custom folders yet</p>';

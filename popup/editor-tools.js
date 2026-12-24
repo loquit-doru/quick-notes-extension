@@ -98,7 +98,7 @@ export function showHistory(versions, toText, restore, modalA11y) {
         await restore(version);
         close();
       } catch {
-        button.textContent = 'Restore failed. Retry';
+        button.textContent = t('Restore failed. Retry');
         button.disabled = false;
       }
     };
