@@ -15,7 +15,7 @@
  */
 
 import path from 'node:path';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, copyFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { applyPlaywrightBrowserPath, PLAYWRIGHT_LOCAL_BROWSERS } from './lib/playwright-env.js';
 import { REPO_ROOT } from './lib/qa-shared.js';
@@ -36,69 +36,17 @@ const OUT_DIR = path.join(REPO_ROOT, 'screenshots');
  * of the actual extension cannot drift from it.
  */
 const SHOTS = [
-  {
-    index: 1,
-    state: 'notes',
-    headTop: 'Capture ideas',
-    headBottom: 'instantly',
-    sub: 'Open Quick Notes from any tab, write, and get back to what you were doing.',
-    chips: [
-      { icon: '⚡', label: 'Fast' },
-      { icon: '✨', label: 'No account' },
-      { icon: '⌨️', label: 'Keyboard-friendly' }
-    ]
-  },
-  {
-    index: 2,
-    state: 'search',
-    headTop: 'Find any note',
-    headBottom: 'in seconds',
-    sub: 'Full-text search across everything you have written.',
-    proNote: 'Pro feature — $2.99 one-time',
-    chips: [
-      { icon: '🔍', label: 'Search' },
-      { icon: '⚡', label: 'Instant results' },
-      { icon: '🗂️', label: 'Folders' }
-    ]
-  },
-  {
-    index: 3,
-    state: 'inbox',
-    headTop: 'Everything',
-    headBottom: 'one tap away',
-    sub: 'Notes, Inbox, this page and Trash each get their own tab.',
-    chips: [
-      { icon: '📥', label: 'Inbox' },
-      { icon: '🔗', label: 'This page' },
-      { icon: '🗑️', label: 'Trash' }
-    ]
-  },
-  {
-    index: 4,
-    state: 'work',
-    headTop: 'Keep work and',
-    headBottom: 'personal apart',
-    sub: 'Switch between All Notes, Personal and Work in a single click.',
-    proNote: 'Pro feature — $2.99 one-time',
-    chips: [
-      { icon: '🗂️', label: 'Folders' },
-      { icon: '📥', label: 'Inbox' },
-      { icon: '📌', label: 'Pin to top' }
-    ]
-  },
-  {
-    index: 5,
-    state: 'notes',
-    headTop: 'Your notes stay',
-    headBottom: 'on your machine',
-    sub: 'No account, no cloud sync, no tracking. Everything works offline.',
-    chips: [
-      { icon: '🔒', label: 'Local-first' },
-      { icon: '📴', label: 'Works offline' },
-      { icon: '🚫', label: 'No tracking' }
-    ]
-  }
-];
+  ['inbox', 'Save the quote.', 'Keep the source.', 'Select text and right-click to save it to Inbox. Leave page context on to keep the link.', ['Right-click', 'Inbox']],
+  ['editor', 'Turn a quote', 'into a task.', 'Add a checklist while you read. Open the side panel to keep your notes beside the page.', ['Checklists', 'Side panel']],
+  ['notes', 'A notepad', 'for every tab.', 'Open with Ctrl + Shift + Q. Pin the notes you need most and come back to them offline.', ['No account', 'Local storage']],
+  ['search', 'Remember', 'one word?', 'Search across your notes or narrow the list by folder.', ['Search', 'Folders']],
+  ['backup', 'Take your', 'notes with you.', 'Download a JSON backup before switching browsers or removing the extension.', ['JSON', 'Markdown', 'Text']]
+].map(([state,headTop,headBottom,sub,labels],i) => ({
+  index: i+1, state, headTop, headBottom, sub,
+  proNote: i===3 ? 'Pro after trial · $2.99 once' : '',
+  chips: labels.map(label=>({icon:'✓',label}))
+}));
+const logo = 'data:image/png;base64,' + readFileSync(path.join(REPO_ROOT,'icons','qn-128.png'),'base64');
 
 function renderHtml(shot, popupDataUri) {
   const proLine = shot.proNote ? '<div class="pro-note">' + shot.proNote + '</div>' : '';
@@ -141,7 +89,7 @@ function renderHtml(shot, popupDataUri) {
     '</style></head><body>',
     '<div class="stage">',
     '  <div class="copy">',
-    '    <div class="brand"><span class="bolt">⚡</span><span class="name">Quick Notes</span></div>',
+    '    <div class="brand"><img width="44" src="' + logo + '"><span class="name">Quick Notes</span></div>',
     '    <div class="copy-mid">',
     '      <h1>' + shot.headTop + '<br><span class="accent">' + shot.headBottom + '</span></h1>',
     '      <div class="sub">' + shot.sub + '</div>',
@@ -156,8 +104,8 @@ function renderHtml(shot, popupDataUri) {
 
 /** Demo notes seeded into the running extension — realistic, never blank. */
 const DEMO_NOTES = [
-  ['Project roadmap ideas', 'Landing page redesign, user onboarding flow, and pricing page updates.', 'work', 'reviewed', true],
-  ['Quote from the article', 'Saved straight from the tab I was reading, with the source link attached.', 'personal', 'new', false],
+  ['Study plan', 'Compare the two reading groups. Send questions to Maya.', 'work', 'reviewed', true],
+  ['The spacing effect', 'A short review tomorrow can be more useful than reading the same paragraph twice today.', 'personal', 'new', false],
   ['Daily stand-up notes', 'Discussed Q1 goals, sprint progress, and blockers. Action items assigned.', 'work', 'new', false],
   ['Book recommendations', 'Atomic Habits, Deep Work, The Almanack. Notes from each are in Personal.', 'personal', 'new', false],
   ['Weeknight pasta recipe', 'Garlic, chilli, good olive oil. Salt the water properly. 9 minutes.', 'personal', 'reviewed', false]
@@ -179,7 +127,7 @@ async function capturePopupStates(browser) {
   await page.evaluate(async () => {
     await chrome.storage.local.clear();
     await chrome.storage.local.set({
-      hasLaunched: true,
+      hasLaunched: true, uiLanguage: 'en', settings: { theme: 'dark', includeContext: true },
       proUnlocked: true,
       trialStartDate: Date.now(),
       // Suppresses the backup tip: it is honest UI, but not what these shots show.
@@ -195,7 +143,7 @@ async function capturePopupStates(browser) {
 
   await page.evaluate(async (notes) => {
     const db = await new Promise((res, rej) => {
-      const r = indexedDB.open('QuickNotesDB', 4);
+      const r = indexedDB.open('QuickNotesDB');
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
     });
@@ -211,8 +159,10 @@ async function capturePopupStates(browser) {
         pinned: n[4],
         createdAt: Date.now() - i * 86400000,
         updatedAt: Date.now() - i * 86400000,
-        contextUrl: i === 1 ? 'https://www.nytimes.com/article' : null,
-        contextTitle: null,
+        contextUrl: i === 1 ? 'https://example.org/field-notes' : null,
+        contextTitle: i === 1 ? 'Field Notes · Studying over time' : null,
+        color: ['amber','mint','blue','rose','violet'][i],
+        tasks: i === 1 ? [{text:'Read the article',done:true},{text:'Try a spaced review tomorrow',done:false}] : [],
         contextFavicon: null,
         reminder: null
       });
@@ -240,6 +190,10 @@ async function capturePopupStates(browser) {
   await page.waitForTimeout(400);
   states.inbox = await snap();
 
+  await page.locator('.note-card[data-id="demo-1"]').click();
+  await page.locator('#noteContentEditor').waitFor();
+  states.editor = await snap();
+  await page.locator('#backBtn').click();
   await page.locator('#tab-notes').click();
   await page.locator('.folder-pill[data-folder-id="work"]').click();
   await page.waitForTimeout(400);
@@ -250,6 +204,10 @@ async function capturePopupStates(browser) {
   await page.waitForTimeout(600);
   states.search = await snap();
 
+  await page.locator('#settingsBtn').click();
+  await page.locator('#downloadBackupBtn').evaluate(el => el.scrollIntoView({block:'center', behavior:'instant'}));
+  await page.waitForTimeout(300);
+  states.backup = await snap();
   await page.close();
   return states;
 }
@@ -260,7 +218,7 @@ const PROMOS = [
     file: 'quick_notes_promo_small_440x280.png',
     width: 440,
     height: 280,
-    headline: 'Fast private notes<br>in your browser',
+    headline: 'Save the quote.<br>Keep the source.',
     sub: 'No account &middot; Offline &middot; Local',
     scale: 'small'
   },
@@ -268,8 +226,8 @@ const PROMOS = [
     file: 'quick_notes_promo_marquee_1400x560.png',
     width: 1400,
     height: 560,
-    headline: 'Fast, private, offline notes<br>in your browser',
-    sub: 'Open instantly. Autosave while typing.<br>No account. No cloud. No tracking.',
+    headline: 'Save the quote. Keep the source.',
+    sub: 'Clip text with a link. Add tasks as you read.<br>Offline notes without an account.',
     scale: 'wide'
   }
 ];
@@ -315,10 +273,10 @@ function renderPromoHtml(promo) {
 </style></head>
 <body>
   <div>
-    <div class="brand"><span class="bolt">&#9889;</span><span class="name">Quick Notes</span></div>
+    <div class="brand"><img width="${wide ? 60 : 38}" src="${logo}"><span class="name">Quick Notes</span></div>
     <h1>${promo.headline}</h1>
     <div class="sub">${promo.sub}</div>
-    <div class="kbd">Ctrl + Shift + Q</div>
+    ${wide ? '<div class="kbd">Ctrl + Shift + Q</div>' : ''}
   </div>
 </body></html>`;
 }
@@ -331,11 +289,8 @@ mkdirSync(OUT_DIR, { recursive: true });
 
 // The extension is launched once and driven through each state; the composition
 // pages then embed those captures. Screenshots of the product, not of a redraw.
-const profileDir = path.join(REPO_ROOT, 'tests', '.pw-shot-profile');
-rmSync(profileDir, { recursive: true, force: true });
-
-const browser = await chromium.launchPersistentContext(profileDir, {
-  headless: false,
+const browser = await chromium.launchPersistentContext('', {
+  headless: true, channel: 'chromium',
   args: [
     '--disable-extensions-except=' + REPO_ROOT,
     '--load-extension=' + REPO_ROOT,
@@ -356,19 +311,45 @@ for (const shot of SHOTS) {
   await page.setContent(renderHtml(shot, popup), { waitUntil: 'load' });
   const file = path.join(OUT_DIR, 'quick_notes_screenshot_' + shot.index + '_1280x800.png');
   await page.screenshot({ path: file });
+  copyFileSync(file, path.join(REPO_ROOT,'landing/public/assets/quick-notes','screenshot-' + shot.index + '.png'));
+  for (const [mode,height] of [['vertical',1920], ['social',1080]]) {
+    await page.setViewportSize({width:1080,height});
+    await page.setContent(renderHtml(shot,popup));
+    await page.addStyleTag({content: `
+      body{width:1080px;height:${height}px}
+      .stage{display:flex;flex-direction:column;justify-content:center;gap:46px;padding:70px;text-align:center}
+      .copy{display:flex;flex-direction:column;gap:26px;height:auto;padding:0}
+      .brand{justify-content:center}.brand .name{font-size:44px}
+      .chips{display:none}.sub{font-size:36px;max-width:880px;margin:26px auto 0}
+      h1{font-size:88px}.pro-note{font-size:30px}
+      .device img{width:630px}
+      ${mode==='social'?'.device{display:none}.stage{gap:0}.copy{gap:78px}.sub{font-size:42px}':''}
+    `});
+    await page.screenshot({path:path.join(OUT_DIR,mode+'-'+shot.index+'.png')});
+  }
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   console.log('  ok  ' + path.relative(REPO_ROOT, file));
 }
 
 for (const promo of PROMOS) {
   await page.setViewportSize({ width: promo.width, height: promo.height });
   await page.setContent(renderPromoHtml(promo), { waitUntil: 'load' });
+  if (promo.scale==='wide') {
+    await page.evaluate(src => {
+      const img = document.createElement('img');
+      img.src = src;
+      img.style.cssText='position:absolute;width:400px;right:85px;top:64px;border-radius:22px;transform:rotate(5deg);box-shadow:0 12px 64px #080828';
+      document.body.append(img);
+      return img.decode();
+    }, states.editor);
+  }
   const file = path.join(REPO_ROOT, promo.file);
   await page.screenshot({ path: file });
   console.log('  ok  ' + promo.file);
 }
 
 await browser.close();
-rmSync(profileDir, { recursive: true, force: true });
+
 console.log(
   '\nRendered ' + SHOTS.length + ' screenshots at ' + WIDTH + 'x' + HEIGHT +
   ' and ' + PROMOS.length + ' promo tiles.\n'

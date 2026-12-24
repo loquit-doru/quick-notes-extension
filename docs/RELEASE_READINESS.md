@@ -33,7 +33,7 @@ npm run test:extension    # Playwright extension smoke
 - [ ] `name`: **Quick Notes**
 - [ ] `description`: browser-neutral (Chrome + Edge)
 - [ ] `version`: matches release notes (do not bump without intent)
-- [ ] Permissions **only**: `storage`, `activeTab`, `alarms`, `notifications`
+- [ ] Permissions **only**: `storage`, `activeTab`, `alarms`, `notifications`, `contextMenus`, `sidePanel`
 - [ ] **No** `tabs` permission
 - [ ] **No** `host_permissions` (or empty)
 - [ ] **No** risky `optional_permissions` (`tabs`, `sidePanel`, `contextMenus`, etc.)

@@ -15,7 +15,7 @@ export const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), 
  * pass while the package is missing a file the include list forgot.
  */
 export const extensionPath = process.env.QN_EXTENSION_PATH || repoRoot;
-export const e2eProfileDir = path.join(repoRoot, 'tests', '.pw-extension-e2e-profile');
+// Use a fresh browser profile per worker so an earlier MV3 worker cannot outlive its build.
 
 /**
  * Mirrors DEFAULT_FOLDERS in storage/db.js, which seeds them only from
@@ -137,34 +137,13 @@ export async function seedChromeStorage(
 
 export async function seedNotes(page: Page, notes: SeedNote[]): Promise<void> {
   const now = Date.now();
-  await page.evaluate(async ({ notesData, defaultFolders }) => {
-    const DB_NAME = 'QuickNotesDB';
-    const DB_VERSION = 4;
+  await page.evaluate(async (notesData) => {
     const STORE = 'notes';
-    const FOLDERS = 'folders';
 
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      const request = indexedDB.open('QuickNotesDB');
       request.onerror = () => reject(request.error);
       request.onsuccess = () => resolve(request.result);
-      request.onupgradeneeded = (event) => {
-        const database = (event.target as IDBOpenDBRequest).result;
-        if (!database.objectStoreNames.contains(STORE)) {
-          const store = database.createObjectStore(STORE, { keyPath: 'id' });
-          store.createIndex('updatedAt', 'updatedAt', { unique: false });
-          store.createIndex('pinned', 'pinned', { unique: false });
-          store.createIndex('folderId', 'folderId', { unique: false });
-        }
-        if (!database.objectStoreNames.contains('trash')) {
-          database.createObjectStore('trash', { keyPath: 'id' });
-        }
-        if (!database.objectStoreNames.contains(FOLDERS)) {
-          const foldersStore = database.createObjectStore(FOLDERS, { keyPath: 'id' });
-          defaultFolders.forEach((folder) => {
-            foldersStore.add({ ...folder, createdAt: Date.now() });
-          });
-        }
-      };
     });
 
     const tx = db.transaction(STORE, 'readwrite');
@@ -192,10 +171,7 @@ export async function seedNotes(page: Page, notes: SeedNote[]): Promise<void> {
       tx.onerror = () => reject(tx.error);
     });
     db.close();
-  }, {
-    notesData: notes.map((n) => ({ ...n, createdAt: n.createdAt ?? now, updatedAt: n.updatedAt ?? now })),
-    defaultFolders: DEFAULT_FOLDERS
-  });
+  }, notes.map((n) => ({ ...n, createdAt: n.createdAt ?? now, updatedAt: n.updatedAt ?? now })));
 }
 
 export async function waitForPopupReady(
@@ -206,7 +182,7 @@ export async function waitForPopupReady(
   // the free plan, so free-plan tests must not wait for the folder pills.
   const { foldersVisible = true } = options;
   await page.locator('#newNoteBtn').waitFor({ state: 'visible', timeout: 30_000 });
-  await page.locator('#proCheckLoading').waitFor({ state: 'hidden', timeout: 30_000 }).catch(() => {});
+  await page.locator('body[data-ready=true]').waitFor({ state: 'attached', timeout: 30_000 });
   if (foldersVisible) {
     await page.locator('.folder-pill[data-folder-id="all"]').waitFor({ state: 'visible', timeout: 30_000 });
   }
@@ -222,15 +198,16 @@ export async function waitForPopupReady(
 }
 
 export async function preparePopupPage(page: Page, extensionId: string): Promise<void> {
-  // chrome.* APIs exist only on extension origins — navigate before storage helpers.
-  await page.goto(popupUrl(extensionId), { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  // Start from an inert extension page. A popup inheriting Quick Add from a
+  // previous test can insert a blank note after the storage reset completes.
+  await page.goto('chrome-extension://' + extensionId + '/privacy.html', { waitUntil: 'domcontentloaded', timeout: 30_000 });
   await clearExtensionStorage(page);
   await seedChromeStorage(page, {
     hasLaunched: true,
     proUnlocked: true,
     trialStartDate: Date.now()
   });
-  await page.reload({ waitUntil: 'domcontentloaded', timeout: 30_000 });
+  await page.goto(popupUrl(extensionId), { waitUntil: 'domcontentloaded', timeout: 30_000 });
   await waitForPopupReady(page);
 }
 
@@ -287,7 +264,7 @@ export async function readStoredNoteByTitle(
 ): Promise<{ title: string; content: string } | null> {
   return page.evaluate(async (wanted) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('QuickNotesDB', 4);
+      const request = indexedDB.open('QuickNotesDB');
       request.onerror = () => reject(request.error);
       request.onsuccess = () => resolve(request.result);
     });
@@ -354,7 +331,9 @@ export async function clickNoteMenuAction(
 export const test = base.extend<ExtensionWorkerFixtures & ExtensionTestFixtures>({
   extensionContext: [
     async ({}, use) => {
-      const context = await chromium.launchPersistentContext(e2eProfileDir, {
+      const context = await chromium.launchPersistentContext('', {
+        channel: process.env.QN_BROWSER === 'msedge' ? 'msedge' : 'chromium',
+        executablePath: process.env.QN_BROWSER_PATH,
         headless: !!process.env.CI,
         args: [
           `--disable-extensions-except=${extensionPath}`,
@@ -370,12 +349,12 @@ export const test = base.extend<ExtensionWorkerFixtures & ExtensionTestFixtures>
   ],
 
   extensionId: [
-    async ({ extensionContext }, use, testInfo) => {
+    async ({ extensionContext }, use) => {
       const extensionId = await resolveExtensionId(extensionContext);
       if (!extensionId) {
-        testInfo.skip(true, 'Extension service worker did not register (environment limitation)');
+        throw new Error('Extension service worker did not register');
       }
-      await use(extensionId!);
+      await use(extensionId);
     },
     { scope: 'worker' }
   ],

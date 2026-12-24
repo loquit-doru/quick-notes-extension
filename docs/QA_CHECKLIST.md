@@ -31,6 +31,9 @@ npm run test:extension  # optional — npx playwright install chromium
 |------|--------|----------|
 | Create note | Toolbar → New Note | Note saves locally |
 | Edit note | Open note → change title/body | Saves; date updates |
+| Immediate close | Type a title and body, click outside the toolbar popup immediately, then reopen | The latest title and body appear even if the popup closed before the 500 ms autosave |
+| Save and return | Edit the first line and immediately press Ctrl+Enter, Escape or Back | The list shows the new preview without a refresh |
+| Remove page context | Remove the link from a note, then reopen the popup and the note | The link, page title and favicon stay removed |
 | Delete note | Delete → Trash | Note in trash; retention label correct (24h free / 7d Pro) |
 | Search | `/` or search box (Pro/trial) | Finds by title/content |
 | Filters | All Notes / Personal / Work (Pro/trial) | Correct subset |
@@ -38,7 +41,17 @@ npm run test:extension  # optional — npx playwright install chromium
 | Inbox | New note → Inbox | Done removes from Inbox; archive / restore works |
 | Shortcuts | Ctrl+Shift+Q, Ctrl+N, Esc, Ctrl+Enter | Documented behavior |
 
+QuickNotesDB v5 added `editorDrafts`. Version 6 adds `noteHistory`. On upgrade, check that existing notes, folders and trash survive. The popup recovers pending edits after unlock and before loading the list. Saving a note and removing its draft share one transaction. See `tests/extension-e2e/editor-save.spec.ts`.
+
 ---
+
+## Capture and editing
+
+- Right-click selected text on a web page. Verify the Inbox entry and open its link. Turn off page context and repeat. Check folder choices with Pro or trial, and the ten-note cap on Free.
+- Open the panel from the popup and switch tabs. Edit a note in one view and check that the other view shows the saved change.
+- Add tasks with Enter, toggle and delete tasks, then reload. Check search, export and restore.
+- Open Version history and restore a revision. Verify the replaced text remains available. Permanent deletion must remove the history.
+- Close a Pro popup immediately after editing. Check the local snapshot a few seconds later. Verify that an empty database or oversized snapshot leaves the last backup available.
 
 ## Reminders & notifications
 
@@ -161,3 +174,12 @@ These cannot be faithfully automated with Playwright opening `popup.html` direct
 | Tester | |
 | Date | |
 | Result | Pass / Fail |
+
+## Quick Notes 2.2.0 appearance checks
+
+- Check Auto against both system themes, switch to a manual override, reload and verify persistence.
+- Compare Compact and Comfortable, including a single-line selection with a matching title.
+- Try Copy, Pin, Move to trash and Undo using hover and keyboard navigation. Leave the same note open in the side panel to check the editing lock.
+- Check color selection, removal, JSON round-trip, task progress and long task descriptions.
+- Enter Focus mode, press Escape once and confirm the editor stays open. Check the formatting bar stays visible on long notes.
+- Resize the panel from 280 px to a wide window and inspect settings, empty states, list and editor. Check reduced motion and Fast Mode.

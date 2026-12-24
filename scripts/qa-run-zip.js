@@ -1,28 +1,21 @@
 #!/usr/bin/env node
 /**
- * Run validate-zip.js on the newest quick-notes-v*.zip in the repo root, if any.
+ * Run validate-zip.js on the ZIP for the active manifest version.
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { REPO_ROOT } from './lib/qa-shared.js';
 
-const zips = existsSync(REPO_ROOT)
-  ? readdirSync(REPO_ROOT)
-      .filter((f) => /^quick-notes-v.*\.zip$/i.test(f))
-      .sort()
-      .reverse()
-  : [];
-
-if (!zips.length) {
-  console.log('SKIP: No quick-notes-v*.zip in repo root (build a store ZIP to enable check:zip in qa).');
+const {version} = JSON.parse(readFileSync(join(REPO_ROOT,'manifest.json'),'utf8'));
+const fileName = 'quick-notes-v' + version + '.zip';
+const zipPath = join(REPO_ROOT, fileName);
+if (!existsSync(zipPath)) {
+  console.log('SKIP: ' + fileName + ' has not been built. Run npm run build:zip first.');
   process.exit(0);
 }
-
-const zipPath = join(REPO_ROOT, zips[0]);
-console.log(`Checking ZIP: ${zips[0]}\n`);
-
+console.log('Checking ZIP: ' + fileName);
 const script = join(REPO_ROOT, 'scripts', 'validate-zip.js');
 const r = spawnSync(process.execPath, [script, zipPath], { stdio: 'inherit' });
 process.exit(r.status ?? 1);

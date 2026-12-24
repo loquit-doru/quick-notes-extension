@@ -1,6 +1,6 @@
 {
   "name": "quick-notes",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Local-first browser notes with a 7-day full trial, free core plan, and optional one-time Pro unlock.",
   "author": "loquit-doru",
   "license": "MIT",
@@ -8,6 +8,7 @@
   "scripts": {
     "gen-icons": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/gen-png-icons.ps1",
     "gen:screenshots": "node scripts/ensure-playwright-browsers.js && node scripts/gen-screenshots.mjs",
+    "gen:video": "node scripts/promo-video.mjs",
     "build:zip": "node scripts/build-zip.mjs",
     "deploy:landing": "node scripts/deploy-landing.mjs",
     "check:js": "node scripts/check-js.js",

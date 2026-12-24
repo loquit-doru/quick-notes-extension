@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Quick Notes: Offline Notepad & Note Taking, No Account",
+  "name": "__MSG_appName__",
+  "default_locale": "en",
   "short_name": "Quick Notes",
-  "version": "1.8.0",
-  "description": "Fast notepad for any tab. No account, no cloud, no tracking. Free core plan plus an optional one-time Pro unlock.",
+  "version": "1.8.1",
+  "description": "__MSG_appDescription__",
   "author": "Quick Notes Team",
   "icons": {
     "16": "icons/qn-16.png",
@@ -21,13 +22,19 @@
     "default_title": "Quick Notes (Ctrl+Shift+Q)"
   },
   "background": {
-    "service_worker": "background/service-worker.js"
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "side_panel": {
+    "default_path": "popup/popup.html?panel=1"
   },
   "permissions": [
     "storage",
     "activeTab",
     "alarms",
-    "notifications"
+    "notifications",
+    "contextMenus",
+    "sidePanel"
   ],
   "commands": {
     "_execute_action": {

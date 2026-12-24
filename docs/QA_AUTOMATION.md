@@ -10,6 +10,10 @@ Playwright is an **optional** dev dependency for checks that need a real browser
 
 Static scripts (`validate-extension.js`, `check-js.js`) cover manifest, permissions, and ZIP structure without Playwright.
 
+## Browser selection for extension tests
+
+Set QN_EXTENSION_PATH to the absolute folder containing the unpacked manifest. Set QN_BROWSER to msedge to run in installed Microsoft Edge or QN_BROWSER_PATH to a Google Chrome for Testing executable. Set only one browser override per run. Both the smoke and full extension suites use these settings. A missing service worker fails the run. The checkout test checks the plan selection URL and closes the tab without paying.
+
 ## Commands
 
 | Script | What it does |
@@ -37,7 +41,7 @@ To skip browser download (CI image with preinstalled browsers): `PLAYWRIGHT_SKIP
 
 ## Extension test limitations
 
-- Requires Chromium and writable profile dirs: `tests/.pw-extension-profile/` (smoke), `tests/.pw-extension-e2e-profile/` (E2E).
+- Playwright launches Chromium with a fresh temporary profile per worker so cached service workers cannot mask changes.
 - Headless extension loading can be flaky; tests **skip** if the service worker never registers.
 - Opening `chrome-extension://…/popup/popup.html` is **not** the same as toolbar or Ctrl+Shift+Q — see **Manual-only tests** in `docs/QA_CHECKLIST.md`.
 - Page Memory URL matching is covered by `npm run test:logic`; live `activeTab` banner requires manual QA.

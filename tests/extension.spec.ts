@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const extensionPath = repoRoot;
+const extensionPath = process.env.QN_EXTENSION_PATH || repoRoot;
 
 /**
  * Loads the unpacked MV3 extension in Chromium.
@@ -11,8 +11,9 @@ const extensionPath = repoRoot;
  */
 test.describe('Quick Notes extension smoke', () => {
   test('popup loads without console errors', async () => {
-    const userDataDir = path.join(repoRoot, 'tests', '.pw-extension-profile');
-    const context = await chromium.launchPersistentContext(userDataDir, {
+    const context = await chromium.launchPersistentContext('', {
+      channel: process.env.QN_BROWSER === 'msedge' ? 'msedge' : 'chromium',
+      executablePath: process.env.QN_BROWSER_PATH,
       headless: !!process.env.CI,
       args: [
         `--disable-extensions-except=${extensionPath}`,
@@ -31,8 +32,7 @@ test.describe('Quick Notes extension smoke', () => {
         (await context.waitForEvent('serviceworker', { timeout: 30_000 }).catch(() => null));
 
       if (!serviceWorker) {
-        test.skip(true, 'Extension service worker did not register (environment limitation)');
-        return;
+        throw new Error('Extension service worker did not register');
       }
 
       const extensionId = serviceWorker.url().split('/')[2];

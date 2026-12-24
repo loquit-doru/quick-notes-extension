@@ -22,7 +22,7 @@
 </head>
 <body>
   <h1>Quick Notes — Privacy Policy</h1>
-  <p class="date">Last updated: May 26, 2026</p>
+  <p class="date">Last updated: December 20, 2026</p>
 
   <div class="highlight">
     <strong>Summary:</strong> Your notes stay on your device. Quick Notes does not collect, transmit, sell, or share note content. We do not track browsing history. Optional local usage insights can store minimal funnel counters on this device only (never note text, no server telemetry). Optional Pro payment may use third-party providers (email and license identifiers only — never your notes).
@@ -30,9 +30,9 @@
 
   <h2>Local storage</h2>
   <ul>
-    <li>Notes, folders, and trash: <strong>IndexedDB</strong> in your browser</li>
+    <li>Notes, selected text, tasks, pending drafts, up to 20 prior versions per note, folders and trash use <strong>IndexedDB</strong> in your browser</li>
     <li>Settings, reminders, trial state, and a hashed PIN (if enabled): <strong>browser extension local storage</strong></li>
-    <li>Optional page context (URL, title, favicon): saved <strong>locally with the note</strong> when you enable “Include page context” and create a note from the popup</li>
+    <li>Optional page context (URL, title, favicon): saved <strong>locally with the note</strong> when you enable “Include page context” and create a note or save selected text</li>
     <li>Review status (new / reviewed / archived) for your inbox — stored locally on each note</li>
     <li><strong>Page Memory</strong> surfaces related notes on the current page or site — matching happens locally; URLs are not sent to our servers</li>
     <li>No cloud sync of note text — notes stay in your browser unless you export them</li>
@@ -51,11 +51,14 @@
     <tr><th>Permission</th><th>Purpose</th></tr>
     <tr><td>storage</td><td>Local settings, reminders, license flags, and backup snapshots</td></tr>
     <tr><td>activeTab</td><td>Optional page URL, title, and favicon when you open the popup and create a note</td></tr>
-    <tr><td>alarms</td><td>Schedule note reminders</td></tr>
-    <tr><td>notifications</td><td>Show reminder alerts and optional update notices</td></tr>
+    <tr><td>contextMenus</td><td>Save selected text when you choose Quick Notes in the right-click menu</td></tr>
+    <tr><td>sidePanel</td><td>Keep notes open beside a page</td></tr>
+    <tr><td>alarms</td><td>Schedule reminders and retry local backups</td></tr>
+    <tr><td>notifications</td><td>Show reminders, capture errors and update notices</td></tr>
   </table>
 
-  <h2>Third-party services (optional — Pro only)</h2>
+  <h2>License checks and payments</h2>
+  <p>Quick Notes can check for a purchase in the background using a license identifier. Payment and email recovery are optional.</p>
   <ul>
     <li><strong>ExtensionPay / Stripe</strong> — Card payments. Payment details are handled by Stripe; Quick Notes does not store card numbers.</li>
     <li><strong>License API</strong> — Stripe/ExtensionPay restore and device activation (extension ID, device ID, email — not note contents).</li>

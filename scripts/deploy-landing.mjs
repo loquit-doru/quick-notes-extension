@@ -40,13 +40,13 @@ function vercel(args, { capture = false } = {}) {
 
 console.log('Deploying landing to production...\n');
 
-// `vercel deploy` prints progress on stderr and the deployment URL on stdout,
-// so capturing stdout alone gives a clean URL to alias against.
-const stdout = vercel(['deploy', '--prod', '--yes'], { capture: true });
-const deploymentUrl = stdout.trim().split(/\s+/).pop() || '';
-const deployment = deploymentUrl.replace(/^https?:\/\//, '');
+// Accept the plain URL or the structured response used by noninteractive CLI builds.
+const stdout = vercel(['deploy', '--prod', '--yes'], { capture: true }).trim();
+const result = stdout.startsWith('{') ? JSON.parse(stdout) : { url: stdout };
+const deployment = String(result.deployment?.url || result.url || result.productionUrl || '')
+  .replace(/^https:\/\//, '').replace(/\/$/, '');
 
-if (!deployment) {
+if (!/^quick-notes-[a-z0-9-]+\.vercel\.app$/.test(deployment)) {
   console.error('\nCould not read the deployment URL from vercel output.');
   process.exit(1);
 }

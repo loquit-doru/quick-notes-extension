@@ -1,11 +1,10 @@
 // Local note backup (chrome.storage.local) — survives extension updates, NOT uninstall.
+import { draftChanges } from '../shared/editor-data.js';
 import * as db from './db.js';
 
 const BACKUP_STORAGE_KEY = 'notesBackupSnapshot';
 const BACKUP_META_KEY = 'notesBackupMeta';
 const MAX_BACKUP_BYTES = 4 * 1024 * 1024;
-
-let backupTimer = null;
 
 export async function hasLocalBackup() {
   const result = await chrome.storage.local.get([BACKUP_STORAGE_KEY]);
@@ -18,16 +17,21 @@ export async function getBackupMeta() {
 }
 
 export function scheduleAutoBackup(isPro) {
-  if (!isPro) return;
-  if (backupTimer) clearTimeout(backupTimer);
-  backupTimer = setTimeout(() => {
-    runAutoBackup().catch((err) => console.error('Auto backup failed:', err));
-  }, 3000);
+  if (isPro) chrome.runtime.sendMessage({ action: 'scheduleBackup' }).catch(console.warn);
 }
 
 export async function runAutoBackup() {
-  const notes = await db.getAllNotes();
-  const folders = await db.getFolders();
+  const [notes, folders, drafts] = await Promise.all([
+    db.getAllNotes(), db.getFolders(), db.getEditorDrafts()
+  ]);
+  // Never replace a recovery snapshot with an empty database.
+  if (!notes.length) return { saved: false, empty: true };
+  const pending = new Map(drafts.map(draft => [draft.id, draft]));
+  for (const note of notes) {
+    const draft = pending.get(note.id);
+    // The service worker has no DOM. Sanitize on restore, before importing.
+    if (draft) Object.assign(note, draftChanges(draft, html => html));
+  }
   const payload = {
     version: 1,
     savedAt: Date.now(),
@@ -36,16 +40,16 @@ export async function runAutoBackup() {
   };
   const json = JSON.stringify(payload);
 
-  if (json.length > MAX_BACKUP_BYTES) {
+  const bytes = new TextEncoder().encode(json).length;
+  if (bytes > MAX_BACKUP_BYTES) {
     await chrome.storage.local.set({
       [BACKUP_META_KEY]: {
         savedAt: Date.now(),
         tooLarge: true,
         noteCount: notes.length,
-        bytes: json.length
+        bytes
       }
     });
-    await chrome.storage.local.remove([BACKUP_STORAGE_KEY]);
     return { saved: false, tooLarge: true };
   }
 
@@ -56,13 +60,13 @@ export async function runAutoBackup() {
       tooLarge: false,
       noteCount: notes.length,
       folderCount: payload.folders.length,
-      bytes: json.length
+      bytes
     }
   });
   return { saved: true };
 }
 
-export async function restoreFromLocalBackup() {
+export async function restoreFromLocalBackup(sanitizeHtml) {
   const result = await chrome.storage.local.get([BACKUP_STORAGE_KEY]);
   const raw = result[BACKUP_STORAGE_KEY];
   if (!raw) {
@@ -83,6 +87,10 @@ export async function restoreFromLocalBackup() {
     return { success: false, error: 'Backup contains no notes.' };
   }
 
+  if ((await db.getAllNotes()).length) {
+    return { success: false, error: 'Restore requires an empty notebook.' };
+  }
+  for (const note of notes) note.content = sanitizeHtml(note.content || '');
   const existingFolders = await db.getFolders();
   for (const folder of folders) {
     if (!folder?.id || folder.isSystem) continue;

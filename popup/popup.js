@@ -1,10 +1,15 @@
+import { setupCommunity } from './community.js';
+import { t } from '../shared/language.js';
 // Quick Notes - Local-first notes for browser workflows
 // Instant capture, keyboard-friendly, no cloud sync.
 
 import * as db from '../storage/db.js';
 import * as backup from '../storage/backup.js';
 import { runStorageMigrations } from '../storage/migrations.js';
-import { REVIEW_STATUS, getStoreReviewUrl } from '../shared/config.js';
+import { draftChanges, taskText, NOTE_COLORS, noteColor } from '../shared/editor-data.js';
+import { createChecklist, showHistory } from './editor-tools.js';
+import { setupPanel, isPanel, claimEditor, releaseEditor, withIdleNote } from './views.js';
+import { FREE_NOTE_LIMIT, REVIEW_STATUS, getStoreReviewUrl } from '../shared/config.js';
 import { describeTrial, migrateFromStartDate, recordActiveDay } from '../shared/trial.js';
 import {
   applyListFilters as applyListFiltersPure,
@@ -22,7 +27,7 @@ import {
 } from '../shared/analytics.js';
 
 // ⚡ PERFORMANCE: Track load time from the very start
-const LOAD_START = performance.now();
+
 
 // ============================================
 // MODAL A11Y (focus trap + stack + inert)
@@ -233,6 +238,7 @@ function createModalA11y() {
 const modalA11y = createModalA11y();
 
 // State
+const checklist = createChecklist(scheduleAutoSave);
 let currentNote = null;
 let notes = [];
 let currentContext = null;
@@ -247,7 +253,8 @@ let allNotesCache = []; // full list for counts / page memory
 let enteredPin = '';  // Current PIN being entered
 let isSettingPin = false;  // Whether we're setting a new PIN
 let settings = {
-  theme: 'dark',
+  theme: 'auto',
+  density: 'comfortable',
   quickAddMode: false,
   includeContext: true,
   fastMode: false
@@ -313,7 +320,8 @@ async function initTrialSystem() {
   ]);
 
   // If Pro, no trial needed
-  if (stored.proUnlocked) {
+  if (isPro || stored.proUnlocked) {
+    isPro = true;
     trialInfo.isTrialActive = false;
     trialInfo.isExpired = false;
     return;
@@ -344,13 +352,13 @@ async function initTrialSystem() {
 // 🔒 FREE vs PRO LIMITS (used after trial)
 // ============================================
 const FREE_LIMITS = {
-  maxNotes: 10,
+  maxNotes: FREE_NOTE_LIMIT,
   canSearch: false,
   canExport: true  // Export is FREE - builds trust!
 };
 
 function showLimitWarning(message) {
-  showToast(message + ' ✨ Upgrade to Pro');
+  showToast(message + ' Upgrade to Pro');
   openProModal('limits');
 }
 
@@ -370,25 +378,26 @@ function updateTrialBanner() {
   if (trialInfo.isTrialActive) {
     elements.trialBanner.style.display = 'flex';
     elements.trialBanner.className = 'trial-banner active';
-    // "Trial days" rather than "days": the counter only moves on days it is used,
-    // and the tooltip says so instead of letting people assume a wall clock.
-    elements.trialBanner.title = 'Trial days count only the days you open Quick Notes.';
     if (elements.trialDays) {
       if (trialInfo.daysRemaining === 1) {
-        elements.trialDays.textContent = 'Last trial day';
+        elements.trialDays.textContent = t('Last trial day');
       } else {
-        elements.trialDays.textContent = `${trialInfo.daysRemaining} trial days left`;
+        elements.trialDays.textContent = t('{x} trial days left', trialInfo.daysRemaining);
       }
     }
   }
-  // Trial expired - show upgrade prompt
+  // Trial expired
   else if (trialInfo.isExpired) {
     elements.trialBanner.style.display = 'flex';
     elements.trialBanner.className = 'trial-banner expired';
     if (elements.trialDays) {
-      elements.trialDays.textContent = 'Trial ended. Keep free limits or upgrade if you need unlimited notes and folders.';
+      elements.trialDays.textContent = t('Trial ended. Keep free limits or upgrade if you need unlimited notes and folders.');
     }
   }
+  const label = elements.trialDays.textContent + ' · ' + t('Upgrade to Pro');
+  elements.trialUpgradeBtn.textContent = trialInfo.isTrialActive ? 'Pro ' + trialInfo.daysRemaining + 'd' : 'Pro';
+  elements.trialUpgradeBtn.title = trialInfo.isTrialActive ? label + '. ' + t('Only active days count.') : label;
+  elements.trialUpgradeBtn.setAttribute('aria-label', label);
 }
 
 // Check current limits (trial or free)
@@ -411,10 +420,10 @@ function updateFolderAccessUI() {
   const allowed = canUseFolders();
   const folderFilter = document.getElementById('folderFilter');
   const noteFolderRow = document.querySelector('.note-folder-row');
-  if (folderFilter) folderFilter.style.display = allowed ? '' : 'none';
+  if (folderFilter) folderFilter.style.display = allowed && !currentNote ? '' : 'none';
   if (noteFolderRow) noteFolderRow.style.display = allowed ? '' : 'none';
   if (elements.manageFoldersBtn) {
-    elements.manageFoldersBtn.title = allowed ? 'More' : 'More';
+    elements.manageFoldersBtn.title = t('More');
   }
 }
 
@@ -423,8 +432,8 @@ function updateTrashInfoLabel() {
   if (!el) return;
   const days = db.getTrashRetentionDays(isPro);
   el.textContent = days === 1
-    ? 'Notes are kept for 24 hours before permanent deletion'
-    : 'Notes are kept for 7 days before permanent deletion';
+    ? t('Notes are kept for 24 hours before permanent deletion')
+    : t('Notes are kept for 7 days before permanent deletion');
 }
 
 // ============================================
@@ -432,17 +441,19 @@ function updateTrashInfoLabel() {
 // ============================================
 
 function showView(view) {
+  document.body.dataset.view = view;
+  setFocusMode(false);
   const searchContainer = document.getElementById('searchContainer');
   const folderFilter = document.getElementById('folderFilter');
   const popupPrimaryAction = document.getElementById('popupPrimaryAction');
   const isListView = view === 'list';
 
   if (elements.listView) elements.listView.style.display = view === 'list' ? 'block' : 'none';
-  if (elements.editorView) elements.editorView.style.display = view === 'editor' ? 'block' : 'none';
+  if (elements.editorView) elements.editorView.style.display = view === 'editor' ? 'flex' : 'none';
   if (elements.trashView) elements.trashView.style.display = view === 'trash' ? 'block' : 'none';
 
   if (popupPrimaryAction) popupPrimaryAction.style.display = isListView ? 'block' : 'none';
-  if (searchContainer) searchContainer.style.display = isListView ? 'block' : 'none';
+  if (searchContainer) searchContainer.style.display = isListView ? 'flex' : 'none';
   if (elements.pageMemorySection) {
     if (!isListView) {
       elements.pageMemorySection.hidden = true;
@@ -450,7 +461,7 @@ function showView(view) {
       updatePageMemoryUI();
     }
   }
-  if (folderFilter) folderFilter.style.display = isListView ? 'flex' : 'none';
+  if (folderFilter) folderFilter.style.display = isListView && canUseFolders() ? 'flex' : 'none';
   if (elements.tabBar) elements.tabBar.style.display = view === 'editor' ? 'none' : 'flex';
   syncTabBar(view);
 }
@@ -612,7 +623,6 @@ function initDomElements() {
     // New: Toast & Welcome
     copyToast: document.getElementById('copyToast'),
     welcomeModal: document.getElementById('welcomeModal'),
-    welcomeSpeed: document.getElementById('welcomeSpeed'),
     welcomeStartBtn: document.getElementById('welcomeStartBtn'),
     // Trash
     trashList: document.getElementById('trashList'),
@@ -669,47 +679,20 @@ function initDomElements() {
 // INITIALIZATION
 // ============================================
 
-function setProCheckLoading(visible) {
-  const el = document.getElementById('proCheckLoading');
-  if (!el) return;
-  if (visible) {
-    el.removeAttribute('hidden');
-    el.setAttribute('aria-busy', 'true');
-  } else {
-    el.setAttribute('hidden', '');
-    el.setAttribute('aria-busy', 'false');
-  }
-}
-
 function applyProUnlockedUi() {
   document.body.classList.add('is-pro');
   const proHeaderBtn = document.getElementById('proHeaderBtn');
-  if (proHeaderBtn) proHeaderBtn.textContent = '✓';
+  if (proHeaderBtn) {
+    proHeaderBtn.title = 'Quick Notes Pro';
+    proHeaderBtn.setAttribute('aria-label', proHeaderBtn.title);
+  }
   updateFolderAccessUI();
   updateTrashInfoLabel();
 }
 
-async function awaitExtensionPayProCheck() {
-  if (!window.QuickNotesPro?.checkExtensionPayPro) return;
-  let loadingTimer;
-  try {
-    loadingTimer = setTimeout(() => setProCheckLoading(true), 120);
-    const result = await window.QuickNotesPro.checkExtensionPayPro();
-    if (result.unlocked) {
-      if (!isPro) {
-        await trackFunnelEvent('purchase_restored', { source: result.source || 'auto_check' });
-      }
-      isPro = true;
-      applyProUnlockedUi();
-    }
-  } finally {
-    clearTimeout(loadingTimer);
-    setProCheckLoading(false);
-  }
-}
-
 document.addEventListener('DOMContentLoaded', async () => {
   initDomElements();
+  await setupCommunity();
   initModalA11y();
   
   // Clear reminder badge when popup opens
@@ -729,65 +712,83 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 async function initializeApp() {
-  // ExtensionPay before trial limits / paywall UI
-  await awaitExtensionPayProCheck();
-  await loadOnboardingState();
-
-  // Check if first run
-  const stored = await chrome.storage.local.get(['hasLaunched']);
+  const [stored, paid] = await Promise.all([
+    chrome.storage.local.get(['hasLaunched', 'openNoteId']),
+    window.QuickNotesPro.readProUnlocked().catch(() => false),
+    loadSettings(), loadOnboardingState(), db.initDB()
+  ]);
   isFirstRun = !stored.hasLaunched;
-
-  // Initialize trial system
-  await initTrialSystem();
-  await checkProStatus();
+  isPro = paid;
+  await Promise.all([initTrialSystem(), refreshCurrentTabContext(), runStorageMigrations()]);
+  if (isPro) applyProUnlockedUi();
+  await recoverEditorDrafts();
+  await Promise.all([loadFolders(), loadNotes(), updateTrashButton()]);
   setupProModalHandlers();
-  await checkOpenFromNotification();
-  
-  await loadSettings();
-  await runStorageMigrations();
-  updateAppVersionFooter();
-  await refreshCurrentTabContext();
-  await loadFolders();
-  await loadNotes();
-  await setupAnalyticsControls();
-  updatePageMemoryUI();
-  updateReviewFilterUI();
-  await updateTrashButton();
-  await maybeOfferLocalBackupRestore();
-  await trackFunnelEventOnce('first_open', 'first_open', { source: isFirstRun ? 'welcome' : 'popup' });
   setupEventListeners();
   setupTabBar();
   setupRateSetting();
   setupBackupListeners();
-  await updateBackupUI();
-  await updateBackupSafetyBanner();
-  await ensureFirstUseTimestamp();
-  await updateReviewBanner();
   setupToolbar();
   setupKeyboardShortcuts();
   setupFoldersAndPinListeners();
-  
-  // Update PIN toggle state in settings
+  setupViews();
   updatePinToggleState();
-  
-  // Clean expired trash on startup (pass isPro status)
-  await db.cleanExpiredTrash(isPro);
-  
-  // Update trial banner
+  updateAppVersionFooter();
   updateTrialBanner();
   updateFolderAccessUI();
   updateTrashInfoLabel();
+  document.body.dataset.ready = 'true';
 
-  const loadTime = performance.now() - LOAD_START;
-  console.log(`⚡ Quick Notes loaded in ${loadTime.toFixed(1)}ms`);
-
-  // 🎉 FIRST RUN EXPERIENCE - THE WOW MOMENT
-  if (isFirstRun) {
-    showWelcome(loadTime);
-  } else if (settings.quickAddMode) {
-    // Quick Add Mode - go directly to editor
+  if (stored.openNoteId) {
+    await checkOpenFromNotification();
+  } else if (isFirstRun) {
+    showWelcome();
+  } else if (settings.quickAddMode && !isPanel) {
     await createNewNote();
   }
+  // No network requests or maintenance on the path to the first keystroke.
+  if (!isPro) refreshLicense().catch(err => console.warn('License check deferred:', err));
+  else backup.scheduleAutoBackup(true);
+  await Promise.all([
+    setupAnalyticsControls(), maybeOfferLocalBackupRestore(), updateBackupUI(),
+    trackFunnelEventOnce('first_open', 'first_open', { source: isFirstRun ? 'welcome' : 'popup' }),
+    db.cleanExpiredTrash(isPro), updateBackupSafetyBanner(), ensureFirstUseTimestamp()
+  ]);
+  await updateReviewBanner();
+}
+
+function setupViews() {
+  setupPanel(showToast, async () => {
+    await refreshCurrentTabContext();
+    if (!currentNote) renderFromPrimaryFilters();
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes.pinHash?.newValue && !isSettingPin && elements.lockScreen.style.display !== 'flex') {
+      // A PIN set in another window must also protect a persistent side panel.
+      location.reload();
+      return;
+    }
+    if (changes.notesBackupMeta) updateBackupUI();
+    if (changes.settings) loadSettings();
+    if (changes.proUnlocked?.newValue && !isPro) {
+      isPro = true;
+      applyProUnlockedUi();
+      updateTrialBanner();
+      updateFolderUI();
+      updateBackupUI();
+      backup.scheduleAutoBackup(true);
+    }
+  });
+  db.onChange(async ({ folders: changed }) => {
+    if (changed) {
+      await loadFolders();
+      if (!folders.some(f => f.id === currentFolderId)) currentFolderId = 'all';
+    }
+    await loadNotes();
+    await updateTrashButton();
+    if (elements.trashView.style.display !== 'none') await renderTrashList();
+  });
 }
 
 function initModalA11y() {
@@ -821,10 +822,8 @@ function initModalA11y() {
 // 🎉 FIRST RUN WELCOME - THE WOW MOMENT
 // ============================================
 
-function showWelcome(loadTime) {
-  if (elements.welcomeSpeed) {
-    elements.welcomeSpeed.textContent = `Loaded in ${Math.round(loadTime)}ms`;
-  }
+function showWelcome() {
+  document.getElementById('welcomeSpeed').textContent = t('Loaded in {x}ms', Math.round(performance.now()));
   if (elements.welcomeModal) {
     elements.welcomeModal.style.display = 'flex';
     modalA11y.open(elements.welcomeModal);
@@ -843,7 +842,7 @@ async function dismissWelcome() {
   await createNewNote();
   // Update placeholder for first time
   if (elements.noteContentEditor) {
-    elements.noteContentEditor.setAttribute('placeholder', 'Type and press Ctrl+Enter to save ⚡');
+    elements.noteContentEditor.setAttribute('placeholder', t('Type and press Ctrl+Enter to save'));
   }
 }
 
@@ -851,14 +850,22 @@ async function dismissWelcome() {
 // SETTINGS
 // ============================================
 
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+function applyAppearance() {
+  document.body.dataset.theme = settings.theme === 'auto'
+    ? (systemDark.matches ? 'dark' : 'light') : settings.theme;
+  document.body.dataset.density = settings.density;
+}
+systemDark.addEventListener('change', applyAppearance);
+
 async function loadSettings() {
   const stored = await chrome.storage.local.get(['settings']);
   if (stored.settings) {
     settings = { ...settings, ...stored.settings };
   }
 
-  // Apply theme
-  document.body.dataset.theme = settings.theme;
+  document.getElementById('densitySelect').value = settings.density;
+  applyAppearance();
   document.body.dataset.fast = settings.fastMode;
 
   if (elements.themeSelect) elements.themeSelect.value = settings.theme;
@@ -912,7 +919,7 @@ function renderFromPrimaryFilters() {
   updateReviewFilterUI();
   // Every filter change funnels through here, whoever triggered it — a tab, a
   // folder pill, or the overflow menu — so the tab bar cannot fall out of sync.
-  syncTabBar('list');
+  syncTabBar(elements.trashView.style.display !== 'none' ? 'trash' : 'list');
 }
 
 /**
@@ -929,20 +936,14 @@ function applyPrimaryListFilter(primary) {
       currentFolderId = 'all';
       listViewFilter = 'needs-review';
       break;
-    case 'personal':
-      currentFolderId = 'personal';
-      listViewFilter = 'default';
-      break;
-    case 'work':
-      currentFolderId = 'work';
-      listViewFilter = 'default';
-      break;
     case 'archived':
       currentFolderId = 'all';
       listViewFilter = 'archived';
       break;
     default:
-      break;
+      if (!canUseFolders() || !folders.some(f => f.id === primary)) return;
+      currentFolderId = primary;
+      listViewFilter = 'default';
   }
   syncNotesFromPrimaryFilters();
   renderFromPrimaryFilters();
@@ -982,15 +983,15 @@ function updatePageMemoryUI() {
   const { page, site } = getPageMemoryCounts();
   const hasRelated = page > 0 || site > 0;
 
-  if (!hasRelated || !currentTabContext) {
+  if (currentNote || !hasRelated || !currentTabContext) {
     section.hidden = true;
     return;
   }
 
   section.hidden = false;
   if (elements.pageMemoryStats) {
-    const pageLabel = page === 1 ? '1 on this page' : `${page} on this page`;
-    const siteLabel = site === 1 ? '1 on this site' : `${site} on this site`;
+    const pageLabel = t('{x} on this page', page);
+    const siteLabel = t('{x} on this site', site);
     elements.pageMemoryStats.textContent = `${pageLabel} · ${siteLabel}`;
   }
 
@@ -1008,39 +1009,29 @@ function updateReviewFilterUI() {
   updateFolderUI();
 }
 
-function updateEmptyStateForFilter(displayNotes) {
-  if (!elements.emptyState) return;
-  if (displayNotes.length > 0) return;
+function icon(name) {
+  return `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-${name}"/></svg>`;
+}
 
-  if (listViewFilter === 'needs-review') {
-    if (elements.emptyStateIcon) elements.emptyStateIcon.textContent = '📥';
-    if (elements.emptyStateText) elements.emptyStateText.textContent = 'Inbox is empty';
-    if (elements.emptyStateSubtext) elements.emptyStateSubtext.textContent = 'No new notes';
-    return;
+function updateEmptyStateForFilter() {
+  let state;
+  if (elements.searchInput.value.trim()) {
+    state = ['search', 'No matching notes', 'Try fewer words or clear the search.'];
+  } else if (listViewFilter === 'needs-review') {
+    state = ['inbox', 'Inbox is empty', 'New notes appear here until you mark them done.'];
+  } else if (listViewFilter === 'archived') {
+    state = ['archive', 'No archived notes', 'Choose Archive in a note’s menu to keep it here.'];
+  } else if (listViewFilter === 'page' || listViewFilter === 'site') {
+    state = ['page', listViewFilter === 'page' ? 'No notes for this page' : 'No notes from this site',
+      'Save a selection from the page with the right-click menu.'];
+  } else if (currentFolderId !== 'all') {
+    state = ['dir', 'This folder is empty', 'Choose New note to start one here.'];
+  } else {
+    state = ['note', 'Capture your first thought', 'Press Ctrl+N or choose New note to start writing.'];
   }
-
-  if (listViewFilter === 'archived') {
-    if (elements.emptyStateIcon) elements.emptyStateIcon.textContent = '📦';
-    if (elements.emptyStateText) elements.emptyStateText.textContent = 'No archived notes';
-    if (elements.emptyStateSubtext) elements.emptyStateSubtext.textContent = '';
-    return;
-  }
-
-  if (listViewFilter === 'page' || listViewFilter === 'site') {
-    if (elements.emptyStateIcon) elements.emptyStateIcon.textContent = '🔖';
-    if (elements.emptyStateText) {
-      elements.emptyStateText.textContent =
-        listViewFilter === 'page' ? 'No notes for this page' : 'No notes from this site';
-    }
-    if (elements.emptyStateSubtext) elements.emptyStateSubtext.textContent = '';
-    return;
-  }
-
-  if (elements.emptyStateIcon) elements.emptyStateIcon.textContent = '⚡';
-  if (elements.emptyStateText) elements.emptyStateText.textContent = 'Capture your first thought';
-  if (elements.emptyStateSubtext) {
-    elements.emptyStateSubtext.innerHTML = 'Press <kbd>Ctrl+N</kbd> or click New Note';
-  }
+  elements.emptyStateIcon.innerHTML = icon(state[0]);
+  elements.emptyStateText.textContent = t(state[1]);
+  elements.emptyStateSubtext.textContent = t(state[2]);
 }
 
 function setListViewFilter(filter) {
@@ -1064,11 +1055,11 @@ function updateNotesLimitIndicator() {
   const activeCount = allNotesCache.filter(isBrowsableNote).length;
   const remaining = limits.maxNotes - activeCount;
   if (remaining <= 3 && remaining > 0) {
-    limitIndicator.textContent = remaining + ' notes left';
+    limitIndicator.textContent = t('{x} notes left', remaining);
     limitIndicator.className = 'limit-indicator warning';
     limitIndicator.style.display = 'block';
   } else if (remaining <= 0) {
-    limitIndicator.textContent = 'Limit reached! ✨ Upgrade';
+    limitIndicator.textContent = t('Limit reached! Upgrade');
     limitIndicator.className = 'limit-indicator exceeded';
     limitIndicator.style.display = 'block';
     limitIndicator.onclick = () => openProModal('limit_indicator');
@@ -1084,7 +1075,7 @@ function renderNotesList(filteredNotes = null) {
   if (displayNotes.length === 0) {
     if (elements.notesList) elements.notesList.innerHTML = '';
     if (elements.emptyState) elements.emptyState.style.display = 'block';
-    updateEmptyStateForFilter(displayNotes);
+    updateEmptyStateForFilter();
     return;
   }
 
@@ -1092,67 +1083,74 @@ function renderNotesList(filteredNotes = null) {
 
   if (elements.notesList) {
     elements.notesList.innerHTML = displayNotes.map(note => {
-      const hasContext = note.contextUrl && note.contextUrl.length > 0;
-      const hasReminder = note.reminder && note.reminder.time && !note.reminder.notified;
-      const isNew = note.reviewStatus === REVIEW_STATUS.NEW;
-      const isArchived = isArchivedNote(note);
-      const showDoneBtn = isNew && !isArchived;
-
+      const title = getNoteCardTitle(note);
+      const preview = getPreview(note.content, title);
+      const total = note.tasks?.length || 0;
+      const done = note.tasks?.filter(task => task.done).length || 0;
+      const reminder = note.reminder && !note.reminder.notified && Number(note.reminder.time);
+      const inbox = note.reviewStatus === REVIEW_STATUS.NEW && !isArchivedNote(note);
+      const id = escapeHtml(note.id).replaceAll('"', '&quot;');
+      const color = noteColor(note.color);
+      const pinLabel = note.pinned ? t('Unpin note') : t('Pin note');
       return `
-        <div class="note-card ${note.pinned ? 'pinned' : ''}${showDoneBtn ? ' note-card--inbox' : ''}" data-id="${note.id}">
+        <article class="note-card${note.pinned ? ' pinned' : ''}${inbox ? ' note-card--inbox' : ''}" data-id="${id}" data-color="${color}">
           <div class="note-card-header">
-            <div class="note-card-title">
-              ${note.pinned ? '<span class="pin-icon">📌</span>' : ''}
-              ${hasReminder ? '<span class="reminder-icon" title="Reminder set">⏰</span>' : ''}
-              ${escapeHtml(getNoteCardTitle(note))}
-            </div>
+            <button type="button" class="note-card-title">
+              ${note.pinned ? '<span class="pin-icon">' + icon('pin') + '</span>' : ''}
+              <span class="note-heading">${escapeHtml(title)}</span>
+            </button>
             <div class="note-card-actions">
-              ${showDoneBtn ? `<button type="button" class="btn-note-done" data-id="${note.id}" title="Mark done" aria-label="Mark done">Done</button>` : ''}
-              <button type="button" class="btn-note-menu" data-id="${note.id}" title="More actions" aria-label="More actions">⋯</button>
-              <button class="btn-copy-note" data-id="${note.id}" title="Copy to clipboard">📋</button>
+              <div class="quick-actions">
+                <button class="btn-copy-note" title="${t('Copy to clipboard')}" aria-label="${t('Copy to clipboard')}">${icon('copy')}</button>
+                <button class="quick-pin" title="${pinLabel}" aria-label="${pinLabel}">${icon('pin')}</button>
+                <button class="quick-trash" title="${t('Move to trash')}" aria-label="${t('Move to trash')}">${icon('trash')}</button>
+              </div>
+              ${inbox ? `<button class="btn-note-done" title="${t('Mark done')}" aria-label="${t('Mark done')}">` + icon('tick') + '</button>' : ''}
+              <button class="btn-note-menu" data-id="${id}" title="${t('More actions')}" aria-label="${t('More actions')}">${icon('dots')}</button>
             </div>
           </div>
-          <div class="note-card-preview ${!getPreview(note.content) ? 'note-card-preview--empty' : ''}">${getPreview(note.content) || 'No content'}</div>
-          ${hasContext ? `
-            <div class="note-card-context">
-              ${note.contextFavicon ? `<img src="${note.contextFavicon}" alt="">` : '🔗'}
-              <span>${escapeHtml(getDomain(note.contextUrl))}</span>
-            </div>
-          ` : ''}
-          <div class="note-card-date">${formatDate(note.updatedAt)}</div>
-        </div>
-      `;
+          ${preview ? '<div class="note-card-preview">' + preview + '</div>' : ''}
+          <div class="card-details">
+            ${total ? `<span class="task-count"><progress max="${total}" value="${done}" aria-label="Completed tasks"></progress>${done}/${total} tasks done</span>` : ''}
+            ${reminder ? `<span class="card-reminder">${icon('bell')}${new Date(reminder).toLocaleString(document.documentElement.lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>` : ''}
+            ${note.contextUrl ? `<span class="note-card-context">${icon('link')}<span>${escapeHtml(getDomain(note.contextUrl))}</span></span>` : ''}
+            <span class="note-card-date">${formatDate(note.updatedAt)}</span>
+          </div>
+        </article>`;
     }).join('');
-
     closeAllNoteMenus();
+  }
+}
 
-    elements.notesList.querySelectorAll('.note-card').forEach(card => {
-      card.addEventListener('click', (e) => {
-        if (e.target.closest('.btn-copy-note, .btn-note-menu, .btn-note-done, .note-card-menu')) return;
-        openNote(card.dataset.id);
-      });
-    });
+async function handleCardClick(event) {
+  const card = event.target.closest('.note-card');
+  if (!card || event.target.closest('.note-card-menu')) return;
+  const id = card.dataset.id;
+  const button = event.target.closest('button');
+  if (button?.matches('.btn-note-menu')) {
+    event.stopPropagation();
+    return toggleNoteCardMenu(button);
+  }
+  if (button?.matches('.btn-copy-note')) return copyNoteToClipboard(id);
+  if (button?.matches('.btn-note-done')) return handleNoteReviewAction('mark-reviewed', id);
+  if (!button?.matches('.quick-pin, .quick-trash')) return openNote(id);
 
-    elements.notesList.querySelectorAll('.btn-copy-note').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        copyNoteToClipboard(btn.dataset.id);
-      });
-    });
-
-    elements.notesList.querySelectorAll('.btn-note-menu').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        toggleNoteCardMenu(btn);
-      });
-    });
-
-    elements.notesList.querySelectorAll('.btn-note-done').forEach(btn => {
-      btn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        await handleNoteReviewAction('mark-reviewed', btn.dataset.id);
-      });
-    });
+  const trash = button.matches('.quick-trash');
+  const changed = await withIdleNote(id, async () => {
+    if (trash) {
+      await cancelNoteReminder(id);
+      await db.deleteNote(id);
+    } else {
+      await db.togglePin(id);
+    }
+    return true;
+  });
+  if (!changed) return showToast('This note is open in another Quick Notes window.');
+  backup.scheduleAutoBackup(isPro);
+  await loadNotes();
+  if (trash) {
+    await updateTrashButton();
+    showTrashUndo(id);
   }
 }
 
@@ -1182,29 +1180,34 @@ function toggleNoteCardMenu(btn) {
 
   const items = [];
   if (note.reviewStatus === REVIEW_STATUS.NEW && !isArchivedNote(note)) {
-    items.push({ action: 'mark-reviewed', label: 'Done' });
+    items.push({ action: 'mark-reviewed', label: t('Done') });
   }
   if (!isArchivedNote(note)) {
-    items.push({ action: 'archive', label: 'Archive' });
+    items.push({ action: 'archive', label: t('Archive') });
   } else {
-    items.push({ action: 'restore', label: 'Restore' });
+    items.push({ action: 'restore', label: t('Restore') });
   }
 
   menu.innerHTML = items
     .map(
       (item) =>
-        `<button type="button" data-action="${item.action}" data-id="${noteId}">${item.label}</button>`
+        `<button type="button" data-action="${item.action}">${item.label}</button>`
     )
     .join('');
 
   const card = btn.closest('.note-card');
   if (card) card.appendChild(menu);
   openNoteMenuEl = menu;
+  const bounds = document.querySelector('.main').getBoundingClientRect();
+  if (menu.getBoundingClientRect().bottom > bounds.bottom &&
+      card.getBoundingClientRect().top - bounds.top > menu.offsetHeight) {
+    menu.classList.add('above');
+  }
 
   menu.querySelectorAll('button').forEach((b) => {
     b.addEventListener('click', async (e) => {
       e.stopPropagation();
-      await handleNoteReviewAction(b.dataset.action, b.dataset.id);
+      await handleNoteReviewAction(b.dataset.action, noteId);
       closeAllNoteMenus();
     });
   });
@@ -1213,7 +1216,7 @@ function toggleNoteCardMenu(btn) {
 async function handleNoteReviewAction(action, noteId) {
   if (action === 'mark-reviewed') {
     await db.updateNote(noteId, { reviewStatus: REVIEW_STATUS.REVIEWED });
-    showToast('Done');
+    showToast(t('Done'));
   } else if (action === 'archive') {
     await db.updateNote(noteId, { reviewStatus: REVIEW_STATUS.ARCHIVED });
     showToast('Note archived');
@@ -1236,7 +1239,7 @@ async function copyNoteToClipboard(noteId) {
   const note = await db.getNote(noteId);
   if (!note) return;
 
-  const text = htmlToPlainTextLines(note.content || '').join('\n');
+  const text = [htmlToPlainTextLines(note.content || '').join('\n'), taskText(note.tasks)].filter(Boolean).join('\n\n');
 
   // Build clipboard content
   let clipboardText = '';
@@ -1253,7 +1256,7 @@ async function copyNoteToClipboard(noteId) {
 
   try {
     await navigator.clipboard.writeText(clipboardText);
-    showToast('📋 Copied!');
+    showToast('Copied!');
   } catch (err) {
     console.error('Copy failed:', err);
   }
@@ -1267,7 +1270,7 @@ function showToast(message, { undoFn = null, duration = 2000 } = {}) {
   const msgEl = elements.copyToast.querySelector('.toast-msg');
   const undoBtn = document.getElementById('toastUndo');
 
-  if (msgEl) msgEl.textContent = message;
+  if (msgEl) msgEl.textContent = t(message);
 
   if (undoBtn) {
     if (undoFn) {
@@ -1290,6 +1293,8 @@ function showToast(message, { undoFn = null, duration = 2000 } = {}) {
 }
 
 async function createNewNote() {
+  // Ctrl+N also works while editing another note.
+  if (currentNote && !(await closeEditor())) return;
   // 🔒 LIMIT CHECK: Pro, trial, or within free limits
   const limits = getCurrentLimits();
   const activeCount = allNotesCache.filter(isBrowsableNote).length;
@@ -1308,26 +1313,24 @@ async function createNewNote() {
   }
 
   const folderId = (canUseFolders() && currentFolderId !== 'all') ? currentFolderId : null;
-  currentNote = await db.createNote('', 'Untitled', folderId);
-  await trackFunnelEvent('note_created', { source: isFirstRun ? 'onboarding' : 'manual' });
-
-  // Add context to note
-  if (currentContext?.url) {
-    currentNote.contextUrl = currentContext.url;
-    currentNote.contextTitle = currentContext.title;
-    currentNote.contextFavicon = currentContext.favicon;
-    await db.updateNote(currentNote.id, {
-      contextUrl: currentContext.url,
-      contextTitle: currentContext.title,
-      contextFavicon: currentContext.favicon
-    });
+  try {
+    currentNote = await db.createNote('', 'Untitled', folderId, { context: currentContext, limit: limits.maxNotes });
+  } catch (error) {
+    if (error.message === 'Free note limit reached') return showLimitWarning(error.message);
+    showToast('Cannot create a note. Check available storage.');
+    return;
   }
+  if (!(await claimEditor(currentNote.id))) {
+    currentNote = null;
+    await loadNotes();
+    return showToast('Open the new note from the list.');
+  }
+  trackFunnelEvent('note_created', { source: isFirstRun ? 'onboarding' : 'manual' });
 
   if (listViewFilter !== 'default' && listViewFilter !== 'needs-review') {
     setListViewFilter('default');
   }
 
-  await loadNotes();
   openEditor();
 
   if (elements.noteTitleInput) {
@@ -1341,8 +1344,10 @@ async function createNewNote() {
 }
 
 async function openNote(id) {
-  currentNote = await db.getNote(id);
-  if (!currentNote) return;
+  if (!(await claimEditor(id))) return showToast('This note is open in another Quick Notes window.');
+  const draft = (await db.getEditorDrafts()).find(item => item.id === id);
+  currentNote = draft ? await saveEditorDraft(draft) : await db.getNote(id);
+  if (!currentNote) return releaseEditor();
 
   if (currentNote.contextUrl) {
     currentContext = {
@@ -1362,7 +1367,13 @@ async function openNote(id) {
 }
 
 function openEditor() {
+  resetSaveStatus();
   showView('editor');
+  checklist.load(currentNote.tasks);
+  const color = document.getElementById('noteColor');
+  color.value = noteColor(currentNote.color);
+  color.parentElement.dataset.color = color.value;
+  document.querySelector('.writing-area').scrollTop = 0;
 
   if (elements.noteTitleInput) elements.noteTitleInput.value = currentNote?.title || '';
   if (elements.noteContentEditor) {
@@ -1383,73 +1394,55 @@ function openEditor() {
   }
 }
 
-function closeEditor() {
-  if (elements.noteTitleInput) elements.noteTitleInput.blur();
-  saveCurrentNote();
-  showView('list');
-
+async function closeEditor() {
+  if (!currentNote) return false;
+  elements.noteTitleInput?.blur();
+  if (!(await flushEditor())) return false;
+  releaseEditor();
   currentNote = null;
   currentContext = null;
-  loadNotes();
+  await loadNotes();
+  showView('list');
+  return true;
 }
 
-// Auto-capitalize first letter of text
-function autoCapitalizeFirst(text) {
-  if (!text) return text;
-  // Find first letter and capitalize it
-  return text.replace(/^(\s*)([a-z])/, (match, spaces, letter) => spaces + letter.toUpperCase());
+function readEditorDraft() {
+  return {
+    id: currentNote.id,
+    title: elements.noteTitleInput?.value ?? '',
+    content: elements.noteContentEditor?.innerHTML ?? '',
+    tasks: checklist.read(),
+    color: document.getElementById('noteColor').value,
+    removeContext: !currentContext
+  };
 }
 
-async function saveCurrentNote() {
-  // Save reference immediately to avoid race conditions
-  const noteToSave = currentNote;
-  if (!noteToSave || !noteToSave.id) return;
+async function saveEditorDraft(draft) {
+  const updates = draftChanges(draft, sanitizeHtml);
+  const saved = await db.updateNote(draft.id, updates, { clearDraft: true });
+  if (!saved) return null;
+  backup.scheduleAutoBackup(isPro);
+  recordFirstSave(saved).catch(err => console.warn('Onboarding update failed:', err));
+  return saved;
+}
 
-  const titleInput = elements.noteTitleInput;
-  const rawTitle = titleInput?.value ?? '';
-  const trimmedTitle = rawTitle.trim();
-  const titleInputFocused = titleInput && document.activeElement === titleInput;
-
-  let title;
-  if (trimmedTitle) {
-    title = autoCapitalizeFirst(trimmedTitle);
-  } else if (titleInputFocused) {
-    title = '';
-  } else {
-    title = 'Untitled';
+async function recoverEditorDrafts() {
+  for (const draft of await db.getEditorDrafts()) {
+    try {
+      await withIdleNote(draft.id, () => saveEditorDraft(draft));
+    } catch (err) {
+      console.error('Draft recovery failed:', err);
+      showToast('Could not restore a pending edit. Reopen Quick Notes to retry.');
+    }
   }
+}
 
-  let content = sanitizeHtml(elements.noteContentEditor?.innerHTML || '');
-
-  if (titleInput && !titleInputFocused && titleInput.value !== title) {
-    titleInput.value = title;
-  }
-
-  // Auto-capitalize content (first letter after opening tags)
-  content = content.replace(/^(<[^>]*>)*(\s*)([a-z])/, (match, tags, spaces, letter) => 
-    (tags || '') + (spaces || '') + letter.toUpperCase()
-  );
-
-  // Verify note still exists before saving
-  const existingNote = await db.getNote(noteToSave.id);
-  if (!existingNote) {
-    console.warn('Cannot save - note no longer exists:', noteToSave.id);
-    return;
-  }
-
-  await db.updateNote(noteToSave.id, { title, content });
-  if (currentNote && currentNote.id === noteToSave.id) {
-    currentNote.title = title;
-    currentNote.content = content;
-  }
-
+async function recordFirstSave({ title, content }) {
   if (!onboardingState.firstNoteSaved && hasMeaningfulNoteContent(title, content)) {
     await saveOnboardingState({ firstNoteSaved: true });
     await trackFunnelEventOnce('first_note', 'first_note', { source: isFirstRun ? 'onboarding' : 'editor' });
     showToast('Step 2/3: Add a reminder with the bell icon so this note becomes actionable.');
   }
-
-  backup.scheduleAutoBackup(isPro);
 }
 
 // ============================================
@@ -1481,11 +1474,6 @@ function updateContextInfo() {
 
 function removeNoteContext() {
   currentContext = null;
-  if (currentNote) {
-    currentNote.contextUrl = null;
-    currentNote.contextTitle = null;
-    currentNote.contextFavicon = null;
-  }
   updateContextInfo();
   scheduleAutoSave();
 }
@@ -1495,40 +1483,83 @@ function removeNoteContext() {
 // ============================================
 
 let saveTimeout = null;
+let hideStatusTimeout = null;
+let pendingDraft = null;
+let lastDraftBackup = 0;
+
+function resetSaveStatus() {
+  clearTimeout(saveTimeout);
+  clearTimeout(hideStatusTimeout);
+  elements.saveStatus?.classList.remove('visible', 'saving');
+}
+
+function flushEditor() {
+  clearTimeout(saveTimeout);
+  if (!pendingDraft) return true;
+  // Ctrl+Enter or Back can arrive while the debounced save is already running.
+  pendingDraft.saving ??= commitPendingDraft(pendingDraft);
+  return pendingDraft.saving;
+}
+
+async function commitPendingDraft(pending) {
+  const { draft } = pending;
+  try {
+    const saved = await saveEditorDraft(draft);
+    if (!saved) throw new Error('Note no longer exists');
+    if (pendingDraft !== pending || currentNote?.id !== draft.id) return false;
+    pendingDraft = null;
+    Object.assign(currentNote, saved);
+    if (elements.noteTitleInput && document.activeElement !== elements.noteTitleInput) {
+      elements.noteTitleInput.value = saved.title;
+    }
+    if (elements.saveStatus) {
+      elements.saveStatus.textContent = t('✓ Saved');
+      elements.saveStatus.classList.remove('saving');
+      hideStatusTimeout = setTimeout(resetSaveStatus, 2000);
+    }
+    return true;
+  } catch (err) {
+    console.error('Note save failed:', err);
+    if (pendingDraft === pending) {
+      pending.saving = null;
+      resetSaveStatus();
+      showToast('Could not save your note. Please try again.');
+    }
+    return false;
+  }
+}
+
 function scheduleAutoSave() {
-  if (saveTimeout) clearTimeout(saveTimeout);
+  if (!currentNote) return;
+  resetSaveStatus();
+  const draft = readEditorDraft();
+  if (isPro && (!pendingDraft || Date.now() - lastDraftBackup > 1500)) {
+    lastDraftBackup = Date.now();
+    backup.scheduleAutoBackup(true);
+  }
+  pendingDraft = { draft, saving: null };
+  // Keep the expensive HTML cleanup debounced, but persist raw input immediately.
+  db.writeEditorDraft(draft).catch(err => {
+    console.warn('Draft write failed:', err);
+    if (pendingDraft?.draft === draft) flushEditor();
+  });
   
   // Show saving indicator
   if (elements.saveStatus) {
-    elements.saveStatus.textContent = '⏳ Saving...';
+    elements.saveStatus.textContent = t('Saving…');
     elements.saveStatus.classList.add('visible', 'saving');
   }
   
-  saveTimeout = setTimeout(async () => {
-    await saveCurrentNote();
-    
-    // Show saved indicator
-    if (elements.saveStatus) {
-      elements.saveStatus.textContent = '✓ Saved';
-      elements.saveStatus.classList.remove('saving');
-      elements.saveStatus.classList.add('visible');
-      
-      // Hide after 2 seconds
-      setTimeout(() => {
-        if (elements.saveStatus) {
-          elements.saveStatus.classList.remove('visible');
-        }
-      }, 2000);
-    }
-  }, 500);
+  saveTimeout = setTimeout(flushEditor, 500);
   
   updateNoteMeta();
 }
 
 function updatePinButton() {
   if (!elements.pinNoteBtn || !currentNote) return;
-  elements.pinNoteBtn.textContent = currentNote.pinned ? '📌' : '📍';
-  elements.pinNoteBtn.title = currentNote.pinned ? 'Unpin note' : 'Pin note';
+  elements.pinNoteBtn.setAttribute('aria-pressed', String(!!currentNote.pinned));
+  elements.pinNoteBtn.title = currentNote.pinned ? t('Unpin note') : t('Pin note');
+  elements.pinNoteBtn.setAttribute('aria-label', elements.pinNoteBtn.title);
 }
 
 function updateNoteMeta() {
@@ -1536,7 +1567,7 @@ function updateNoteMeta() {
 
   if (elements.noteDate) {
     const date = new Date(currentNote.updatedAt);
-    elements.noteDate.textContent = date.toLocaleDateString('en-US', {
+    elements.noteDate.textContent = date.toLocaleDateString(document.documentElement.lang, {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
@@ -1545,8 +1576,8 @@ function updateNoteMeta() {
   }
 
   if (elements.noteChars && elements.noteContentEditor) {
-    const text = elements.noteContentEditor.textContent || '';
-    elements.noteChars.textContent = `${text.length} chars`;
+    const text = (elements.noteContentEditor.textContent || '') + checklist.read().map(t => t.text).join('');
+    elements.noteChars.textContent = t('{x} chars', text.length);
   }
 }
 
@@ -1566,24 +1597,32 @@ async function cancelNoteReminder(noteId) {
 
 async function deleteNote() {
   if (!currentNote) return;
+  elements.noteTitleInput?.blur();
+  if (!(await flushEditor())) return;
 
   const deletedNote = { ...currentNote };
   await cancelNoteReminder(deletedNote.id);
   await db.deleteNote(deletedNote.id);
+  releaseEditor();
   currentNote = null;
   currentContext = null;
   showView('list');
   await loadNotes();
   await updateTrashButton();
 
+  showTrashUndo(deletedNote.id, true);
+}
+
+function showTrashUndo(id, reopen = false) {
   showToast('Moved to trash', {
     duration: 3500,
     undoFn: async () => {
-      await db.restoreFromTrash(deletedNote.id);
+      await db.restoreFromTrash(id);
+      backup.scheduleAutoBackup(isPro);
       await loadNotes();
       await updateTrashButton();
       showToast('Note restored');
-      openNote(deletedNote.id);
+      if (reopen && !currentNote) openNote(id);
     }
   });
 }
@@ -1626,15 +1665,16 @@ async function renderTrashList() {
     elements.trashList.innerHTML = trash.map(note => {
       const daysAgo = Math.floor((Date.now() - note.deletedAt) / (1000 * 60 * 60 * 24));
       const expiresIn = Math.max(0, retentionDays - daysAgo);
+      const id = escapeHtml(note.id).replaceAll('"', '&quot;');
       return `
-        <div class="trash-card" data-id="${note.id}">
+        <div class="trash-card" data-id="${id}">
           <div class="trash-card-info">
             <div class="trash-card-title">${escapeHtml(note.title || 'Untitled')}</div>
             <div class="trash-card-date">Deleted ${daysAgo === 0 ? 'today' : daysAgo + 'd ago'} • Expires in ${expiresIn}d</div>
           </div>
           <div class="trash-card-actions">
-            <button class="btn-restore" data-id="${note.id}">Restore</button>
-            <button class="btn-delete-permanent" data-id="${note.id}" title="Permanently delete">🗑️</button>
+            <button class="btn-restore" data-id="${id}">Restore</button>
+            <button class="btn-delete-permanent" data-id="${id}" title="Permanently delete">${icon('trash')}</button>
           </div>
         </div>
       `;
@@ -1646,7 +1686,7 @@ async function renderTrashList() {
 
     elements.trashList.querySelectorAll('.btn-delete-permanent').forEach(btn => {
       btn.addEventListener('click', async () => {
-        twoStepConfirm(btn, '🗑️', async () => {
+        twoStepConfirm(btn, icon('trash'), async () => {
           await cancelNoteReminder(btn.dataset.id);
           await db.deleteFromTrash(btn.dataset.id);
           await renderTrashList();
@@ -1722,13 +1762,18 @@ async function searchNotes(query) {
 function setupKeyboardShortcuts() {
   document.addEventListener('keydown', (e) => {
     const isInEditor = elements.editorView && elements.editorView.style.display !== 'none';
-    const isInInput = document.activeElement.tagName === 'INPUT' ||
+    const isInInput = document.activeElement.matches('input, textarea') ||
                       document.activeElement.contentEditable === 'true';
 
     // "/" - Focus search (when not typing)
     if (e.key === '/' && !isInInput && !isInEditor) {
       e.preventDefault();
       if (elements.searchInput) elements.searchInput.focus();
+      return;
+    }
+
+    if (e.key === 'Escape' && openNoteMenuEl) {
+      closeAllNoteMenus();
       return;
     }
 
@@ -1740,6 +1785,7 @@ function setupKeyboardShortcuts() {
         closeSettings();
       } else if (isInEditor) {
         e.preventDefault();
+        if (document.body.classList.contains('focus-mode')) return setFocusMode(false);
         closeEditor();
       } else if (document.activeElement === elements.searchInput) {
         elements.searchInput.blur();
@@ -1750,6 +1796,7 @@ function setupKeyboardShortcuts() {
     }
 
     // Ctrl+N - New note
+    if (document.getElementById('historyModal').style.display !== 'none') return;
     if (e.ctrlKey && e.key === 'n') {
       e.preventDefault();
       createNewNote();
@@ -1776,7 +1823,42 @@ function setupKeyboardShortcuts() {
 // TOOLBAR
 // ============================================
 
+async function openHistory() {
+  if (!currentNote || !(await flushEditor())) return;
+  const id = currentNote.id;
+  const versions = await db.getHistory(id);
+  if (currentNote?.id !== id) return;
+  showHistory(versions, html => htmlToPlainTextLines(html).join('\n'), async version => {
+    const restored = await db.updateNote(id, {
+      title: version.title, content: sanitizeHtml(version.content), tasks: version.tasks
+    }, { clearDraft: true });
+    if (!restored) throw new Error('Note no longer exists');
+    currentNote = restored;
+    openEditor();
+    showToast('Version restored');
+  }, modalA11y);
+}
+
+function setFocusMode(on) {
+  document.body.classList.toggle('focus-mode', on);
+  const button = document.getElementById('focusBtn');
+  button.setAttribute('aria-pressed', String(on));
+  button.title = on ? 'Exit focus mode (Esc)' : t('Focus mode');
+}
+
 function setupToolbar() {
+  document.getElementById('focusBtn').addEventListener('click', () => {
+    setFocusMode(!document.body.classList.contains('focus-mode'));
+    elements.noteContentEditor.focus();
+  });
+  const color = document.getElementById('noteColor');
+  color.add(new Option(t('No color'), ''));
+  for (const name of NOTE_COLORS) color.add(new Option(name[0].toUpperCase() + name.slice(1), name));
+  color.addEventListener('change', () => {
+    color.parentElement.dataset.color = color.value;
+    scheduleAutoSave();
+  });
+  document.getElementById('historyBtn').addEventListener('click', openHistory);
   document.querySelectorAll('.toolbar-btn[data-command]').forEach(btn => {
     btn.addEventListener('click', () => {
       const command = btn.dataset.command;
@@ -1792,6 +1874,7 @@ function setupToolbar() {
 // ============================================
 
 function setupEventListeners() {
+  elements.notesList.addEventListener('click', handleCardClick);
   // Welcome modal
   if (elements.welcomeStartBtn) {
     elements.welcomeStartBtn.addEventListener('click', dismissWelcome);
@@ -1928,10 +2011,16 @@ function setupEventListeners() {
   if (elements.themeSelect) {
     elements.themeSelect.addEventListener('change', () => {
       settings.theme = elements.themeSelect.value;
-      document.body.dataset.theme = settings.theme;
+      applyAppearance();
       saveSettings();
     });
   }
+
+  document.getElementById('densitySelect').addEventListener('change', event => {
+    settings.density = event.target.value;
+    applyAppearance();
+    saveSettings();
+  });
 
   if (elements.fastModeToggle) {
     elements.fastModeToggle.addEventListener('change', () => {
@@ -2112,7 +2201,7 @@ async function updateReviewBanner() {
   if (!usedLongEnough || noteCount < REVIEW_MIN_NOTES || stillSnoozed) return hide();
 
   elements.reviewBanner.style.display = 'flex';
-  // Only one nudge on screen: this one wins while it is eligible.
+  // Show one prompt at a time.
   if (elements.backupSafetyBanner) elements.backupSafetyBanner.style.display = 'none';
 
   if (!state.shown) {
@@ -2149,9 +2238,9 @@ async function updateBackupUI() {
   const meta = await backup.getBackupMeta();
   if (statusEl) {
     if (!isPro) {
-      statusEl.textContent = 'Pro feature';
+      statusEl.textContent = t('Pro feature');
     } else if (!meta) {
-      statusEl.textContent = 'Not yet saved';
+      statusEl.textContent = t('Not yet saved');
     } else if (meta.tooLarge) {
       statusEl.textContent = 'Too large — use Download backup';
     } else {
@@ -2160,7 +2249,7 @@ async function updateBackupUI() {
   }
 
   if (restoreBtn) {
-    const canRestore = isPro && (await backup.hasLocalBackup()) && notes.length === 0;
+    const canRestore = isPro && (await backup.hasLocalBackup()) && allNotesCache.length === 0;
     restoreBtn.style.display = canRestore ? '' : 'none';
   }
 }
@@ -2168,7 +2257,7 @@ async function updateBackupUI() {
 async function handleRestoreLocalBackup() {
   if (!confirm('Replace empty notes with your last auto-backup on this device?')) return;
 
-  const result = await backup.restoreFromLocalBackup();
+  const result = await backup.restoreFromLocalBackup(sanitizeHtml);
   if (result.success) {
     await trackFunnelEvent('backup_restored_local', { source: 'auto_backup' });
     showToast(`Restored ${result.count} notes from auto-backup`);
@@ -2182,7 +2271,7 @@ async function handleRestoreLocalBackup() {
 }
 
 async function maybeOfferLocalBackupRestore() {
-  if (notes.length > 0) return;
+  if (allNotesCache.length > 0) return;
   if (!isPro) return;
   if (!(await backup.hasLocalBackup())) return;
 
@@ -2193,7 +2282,7 @@ async function maybeOfferLocalBackupRestore() {
 
 async function onProUnlocked(message) {
   isPro = true;
-  document.body.classList.add('is-pro');
+  applyProUnlockedUi();
   await window.QuickNotesPro?.setProUnlocked?.();
   updateTrialBanner();
   updateFolderAccessUI();
@@ -2211,6 +2300,7 @@ async function onProUnlocked(message) {
 
 async function exportNotes(format) {
   // Export is FREE for everyone - builds trust!
+  if (!(await flushEditor())) return;
   const data = await db.exportNotes(format);
   const blob = new Blob([data], { type: 'text/plain' });
   const url = URL.createObjectURL(blob);
@@ -2221,7 +2311,7 @@ async function exportNotes(format) {
   a.click();
 
   URL.revokeObjectURL(url);
-  showToast('📥 Exported!');
+  showToast('Exported!');
   await trackFunnelEvent('notes_exported', { format });
   if (format === 'json') {
     await markManualBackupCreated('export_json');
@@ -2231,6 +2321,7 @@ async function exportNotes(format) {
 }
 
 async function downloadFullBackup() {
+  if (!(await flushEditor())) return;
   const notes = await db.getAllNotes();
   const folders = await db.getFolders();
   const payload = {
@@ -2247,7 +2338,7 @@ async function downloadFullBackup() {
   a.download = `quick-notes-backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
-  showToast('📥 Backup downloaded — keep this file safe!');
+  showToast('Backup downloaded — keep this file safe!');
   await markManualBackupCreated('full_backup');
   if (isPro) backup.scheduleAutoBackup(true);
   await updateBackupSafetyBanner();
@@ -2307,8 +2398,9 @@ function normalizePreviewLine(text) {
 function htmlToPlainTextLines(html) {
   if (!html) return [];
 
-  // Legacy notes saved as plain text (no tags)
-  if (!/[<][a-z!/]/i.test(html)) {
+  // Single-line captures can contain escaped text without any tags.
+  // Only skip HTML parsing when there are no tags or character references.
+  if (!/<[a-z!/]|&(?:[a-z][a-z0-9]*|#\d+|#x[\da-f]+);/i.test(html)) {
     return html
       .split(/\r?\n/)
       .map(normalizePreviewLine)
@@ -2366,6 +2458,7 @@ function getNoteCardTitle(note) {
   const isPlaceholder = !raw || raw.toLowerCase() === 'untitled';
   if (!isPlaceholder) return raw;
 
+  if (!note?.content && note?.tasks?.length) return 'Checklist';
   const lines = htmlToPlainTextLines(note?.content || '');
   for (const line of lines) {
     const trimmed = line.trim();
@@ -2375,8 +2468,9 @@ function getNoteCardTitle(note) {
   return 'Untitled';
 }
 
-function getPreview(html) {
+function getPreview(html, title) {
   const lines = htmlToPlainTextLines(html);
+  if (lines[0] === normalizePreviewLine(title)) lines.shift();
   if (!lines.length) return '';
   const picked = [];
   let totalLen = 0;
@@ -2568,17 +2662,17 @@ function formatDate(timestamp) {
   const now = new Date();
   const diff = now - date;
 
-  if (diff < 86400000 && date.getDate() === now.getDate()) return 'Today';
+  if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
-  if (date.getDate() === yesterday.getDate()) return 'Yesterday';
+  if (date.toDateString() === yesterday.toDateString()) return t('Yesterday');
 
   if (diff < 604800000) {
-    return date.toLocaleDateString('en-US', { weekday: 'short' });
+    return date.toLocaleDateString(document.documentElement.lang, { weekday: 'short' });
   }
 
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return date.toLocaleDateString(document.documentElement.lang, { month: 'short', day: 'numeric' });
 }
 
 function getDomain(url) {
@@ -2590,73 +2684,14 @@ function getDomain(url) {
 }
 
 // ============================================
-// ✨ PRO / PAYMENT INTEGRATION (Stripe/ExtensionPay)
+// PRO / PAYMENT INTEGRATION (Stripe/ExtensionPay)
 // ============================================
 
-const PRO_API = 'https://quick-notes-pro.apiworkersdev.workers.dev';
-
-async function getExtensionId() {
-  if (window.QuickNotesPro?.getExtensionId) {
-    return window.QuickNotesPro.getExtensionId();
-  }
-  let { extensionId } = await chrome.storage.local.get(['extensionId']);
-  if (!extensionId) {
-    extensionId = 'qn_' + crypto.randomUUID();
-    await chrome.storage.local.set({ extensionId });
-  }
-  return extensionId;
-}
-
-async function checkProStatus() {
-  try {
-    if (isPro) {
-      applyProUnlockedUi();
-      backup.scheduleAutoBackup(true);
-      return;
-    }
-
-    const { proUnlocked } = await chrome.storage.local.get(['proUnlocked']);
-    if (proUnlocked === true) {
-      isPro = true;
-      applyProUnlockedUi();
-      backup.scheduleAutoBackup(true);
-      return;
-    }
-
-    const pro = window.QuickNotesPro;
-    if (pro) {
-      const ext = await pro.checkExtensionPayPro?.();
-      if (ext?.unlocked) {
-        isPro = true;
-      } else if (await pro.checkServerProStatus?.()) {
-        isPro = true;
-      } else if (await pro.trySilentStripeRestore?.()) {
-        isPro = true;
-      }
-    }
-
-    if (!isPro) {
-      const extensionId = await getExtensionId();
-      const response = await fetch(
-        `${PRO_API}/check?id=${encodeURIComponent(extensionId)}`
-      );
-      const data = await response.json();
-      if (data.isPro) {
-        isPro = true;
-        await window.QuickNotesPro?.setProUnlocked?.();
-      }
-    }
-
-    if (isPro) applyProUnlockedUi();
-  } catch (e) {
-    const { proUnlocked } = await chrome.storage.local.get(['proUnlocked']);
-    isPro = proUnlocked === true;
-    if (isPro) applyProUnlockedUi();
-    console.log('Pro check error:', e);
-  }
-  updateFolderAccessUI();
-  updateTrashInfoLabel();
-  if (isPro) backup.scheduleAutoBackup(true);
+async function refreshLicense() {
+  const pro = window.QuickNotesPro;
+  if ((await pro.checkExtensionPayPro()).unlocked) return;
+  if (await pro.checkServerProStatus()) return;
+  await pro.trySilentStripeRestore();
 }
 
 function setupProModalHandlers() {
@@ -2693,8 +2728,8 @@ function updateRestoreUiForPaymentMethod() {
   const emailInput = document.getElementById('restoreEmailInput');
   const restoreBtn = document.getElementById('restoreLicenseBtn');
   const hint = document.getElementById('restoreHint');
-  if (emailInput) emailInput.placeholder = 'Email from Stripe receipt (optional if saved)';
-  if (restoreBtn) restoreBtn.textContent = 'Restore purchase';
+  if (emailInput) emailInput.placeholder = t('Email from Stripe receipt (optional if saved)');
+  if (restoreBtn) restoreBtn.textContent = t('Restore purchase');
   if (hint) {
     hint.innerHTML =
       'We try ExtensionPay, then your <strong>Stripe receipt email</strong>. Same email as your card payment.';
@@ -2766,24 +2801,24 @@ async function handleRestoreExtensionPay(btn) {
       btn.textContent = '✓ Restored!';
       btn.classList.add('success');
       if (statusEl) {
-        statusEl.textContent = '✨ Pro restored via ExtensionPay!';
+        statusEl.textContent = 'Pro restored via ExtensionPay!';
         statusEl.className = 'restore-note success';
       }
       await finishProRestore({
-        message: '✨ Pro restored via ExtensionPay!',
+        message: 'Pro restored via ExtensionPay!',
         email: result.email || email,
       });
       return;
     }
 
-    btn.textContent = 'Restore with ExtensionPay';
+    btn.textContent = t('Restore with ExtensionPay');
     btn.disabled = false;
     if (statusEl) {
       statusEl.textContent = (result.error || 'Could not restore card purchase') + cardRestoreHelpSuffix();
       statusEl.className = 'restore-note error';
     }
   } catch (e) {
-    btn.textContent = 'Restore with ExtensionPay';
+    btn.textContent = t('Restore with ExtensionPay');
     btn.disabled = false;
     if (statusEl) {
       statusEl.textContent = 'Error connecting to ExtensionPay.' + cardRestoreHelpSuffix();
@@ -2796,7 +2831,7 @@ async function handleRestoreLicense(restoreBtn) {
   const emailInput = document.getElementById('restoreEmailInput');
   const statusEl = document.getElementById('restoreStatus');
   const email = emailInput?.value.trim();
-  const defaultBtnLabel = 'Restore purchase';
+  const defaultBtnLabel = t('Restore purchase');
   restoreBtn.disabled = true;
   restoreBtn.textContent = 'Checking...';
 
@@ -2826,11 +2861,11 @@ async function handleRestoreLicense(restoreBtn) {
           result.devicesUsed != null
             ? ` (${result.devicesUsed}/${result.maxDevices} devices)`
             : '';
-        statusEl.textContent = `✨ Pro restored via ${via}!${deviceInfo}`;
+        statusEl.textContent = `Pro restored via ${via}!${deviceInfo}`;
         statusEl.className = 'restore-note success';
       }
       await finishProRestore({
-        message: `✨ Pro restored via ${via}!`,
+        message: `Pro restored via ${via}!`,
         email: result.email || email,
       });
       return;
@@ -2889,8 +2924,6 @@ function openProModal(source = 'unknown') {
       if (restoreSection) restoreSection.style.display = '';
     }
     
-    // Extend popup height for modal
-    document.body.style.minHeight = '520px';
     modalA11y.open(proModal);
   }
 }
@@ -2901,7 +2934,6 @@ function closeProModal() {
     modalA11y.close(proModal);
     proModal.style.display = 'none';
     // Reset popup height
-    document.body.style.minHeight = '';
   }
 }
 
@@ -2927,19 +2959,15 @@ async function loadFolders() {
   updateFolderUI();
 }
 
-const LIST_FILTER_LABELS = {
-  all: 'All',
-  personal: 'Personal',
-  work: 'Work'
-};
+function folderLabel(folder) {
+  return folder.name.replace(/^[👤💼]\s*/u, '') || folder.name;
+}
 
 function updateFolderUI() {
   refreshTabBadges();
   if (!elements.folderPills) return;
 
   const browsable = allNotesCache.filter(isBrowsableNote);
-  const needsCount = countNeedsReview(allNotesCache);
-  const archivedTotal = allNotesCache.filter(isArchivedNote).length;
   const pills = [];
 
   const allCount = browsable.length;
@@ -2949,20 +2977,19 @@ function updateFolderUI() {
   pills.push({
     kind: 'folder',
     folderId: 'all',
-    label: LIST_FILTER_LABELS.all,
+    label: t('All'),
     count: allCount,
     active: allActive
   });
 
   if (canUseFolders()) {
-    for (const id of ['personal', 'work']) {
-      const folder = folders.find((f) => f.id === id);
-      if (!folder) continue;
+    for (const folder of folders.filter(f => !f.isSystem)) {
+      const id = folder.id;
       const count = browsable.filter((n) => n.folderId === id).length;
       pills.push({
         kind: 'folder',
         folderId: id,
-        label: LIST_FILTER_LABELS[id] || folder.name,
+        label: ['work','personal'].includes(id) ? t(folderLabel(folder)) : folderLabel(folder),
         count,
         active: currentFolderId === id && listViewFilter !== 'needs-review' && listViewFilter !== 'archived'
       });
@@ -2976,7 +3003,7 @@ function updateFolderUI() {
       if (p.kind === 'list') {
         return `<button type="button" class="folder-pill list-filter-pill${activeClass}" data-list-filter="${p.listFilter}">${escapeHtml(p.label)}${badge}</button>`;
       }
-      return `<button type="button" class="folder-pill list-filter-pill${activeClass}" data-folder-id="${p.folderId}">${escapeHtml(p.label)}${badge}</button>`;
+      return `<button type="button" class="folder-pill list-filter-pill${activeClass}" data-folder-id="${escapeHtml(p.folderId).replaceAll('"', '&quot;')}">${escapeHtml(p.label)}${badge}</button>`;
     })
     .join('');
 
@@ -2984,9 +3011,10 @@ function updateFolderUI() {
 
   if (elements.noteFolderSelect) {
     const userFolders = folders.filter((f) => f.id !== 'all');
-    elements.noteFolderSelect.innerHTML =
-      `<option value="">No folder</option>` +
-      userFolders.map((f) => `<option value="${f.id}">${escapeHtml(f.name)}</option>`).join('');
+    elements.noteFolderSelect.replaceChildren(
+      new Option(t('No folder'), ''), ...userFolders.map(f => new Option(['work','personal'].includes(f.id) ? t(folderLabel(f)) : folderLabel(f), f.id))
+    );
+    elements.noteFolderSelect.value = currentNote?.folderId || '';
   }
 }
 
@@ -3005,12 +3033,12 @@ function updateListFilterOverflowMenu() {
   if (archivedTotal > 0) {
     items.push({
       action: 'archived',
-      label: `Archived ${archivedTotal}`,
+      label: t('Archived') + ' ' + archivedTotal,
       active: listViewFilter === 'archived'
     });
   }
 
-  items.push({ action: 'manage-folders', label: 'Manage folders' });
+  items.push({ action: 'manage-folders', label: t('Manage folders') });
 
   menu.innerHTML = items
     .map(
@@ -3064,13 +3092,7 @@ async function filterByFolder(folderId) {
     showLimitWarning('Folders require Pro');
     return;
   }
-  if (folderId === 'personal') {
-    applyPrimaryListFilter('personal');
-  } else if (folderId === 'work') {
-    applyPrimaryListFilter('work');
-  } else {
-    applyPrimaryListFilter('all');
-  }
+  applyPrimaryListFilter(folderId);
 }
 
 function openFoldersModal() {
@@ -3097,11 +3119,11 @@ function renderFoldersList() {
   
   const userFolders = folders.filter(f => !f.isSystem);
   elements.foldersList.innerHTML = userFolders.map(f => `
-    <div class="folder-item" data-id="${f.id}">
-      <span class="folder-item-name">${escapeHtml(f.name)}</span>
+    <div class="folder-item" data-id="${escapeHtml(f.id).replaceAll('"', '&quot;')}">
+      <span class="folder-item-name">${escapeHtml(folderLabel(f))}</span>
       <div class="folder-item-actions">
-        <button class="btn-rename-folder" data-id="${f.id}" title="Rename folder" aria-label="Rename folder">✏️</button>
-        <button class="btn-delete-folder" data-id="${f.id}" title="Delete folder" aria-label="Delete folder">🗑️</button>
+        <button class="btn-rename-folder" data-id="${escapeHtml(f.id).replaceAll('"', '&quot;')}" title="Rename folder" aria-label="Rename folder">${icon('edit')}</button>
+        <button class="btn-delete-folder" data-id="${escapeHtml(f.id).replaceAll('"', '&quot;')}" title="Delete folder" aria-label="Delete folder">${icon('trash')}</button>
       </div>
     </div>
   `).join('') || '<p style="color: var(--text-muted); font-size: 12px; padding: 10px;">No custom folders yet</p>';
@@ -3139,7 +3161,7 @@ async function addFolder() {
 async function deleteFolderById(folderId) {
   const btn = elements.foldersList?.querySelector(`.btn-delete-folder[data-id="${folderId}"]`);
   if (!btn) return;
-  twoStepConfirm(btn, '🗑️', async () => {
+  twoStepConfirm(btn, icon('trash'), async () => {
     await db.deleteFolder(folderId);
     await loadFolders();
     renderFoldersList();
@@ -3177,7 +3199,7 @@ function hideLockScreen() {
     enteredPin = '';
     
     // Initialize app after unlocking
-    if (!isSettingPin) {
+    if (!isSettingPin && !document.body.dataset.ready) {
       initializeApp();
     }
   }
@@ -3213,7 +3235,7 @@ async function handlePinKey(key) {
       await savePinHash(enteredPin);
       isSettingPin = false;
       hideLockScreen();
-      showToast('PIN set successfully! 🔒');
+      showToast('PIN set successfully!');
       updatePinToggleState();
     } else {
       // Verifying PIN
@@ -3232,7 +3254,7 @@ async function handlePinKey(key) {
 function showPinSetupHint() {
   // Tip: tap lock icon 5 times to recover PIN
   setTimeout(() => {
-    showToast('Tip: tap 🔒 5x to reset PIN if forgotten');
+    showToast('Tip: tap the lock 5x to reset PIN if forgotten');
   }, 300);
 }
 
@@ -3261,7 +3283,7 @@ function showPinError() {
   dots?.forEach(dot => dot.classList.add('error'));
   
   if (elements.lockMessage) {
-    elements.lockMessage.textContent = 'Wrong PIN. Try again.';
+    elements.lockMessage.textContent = t('Wrong PIN. Try again.');
     elements.lockMessage.classList.add('error');
   }
   
@@ -3269,7 +3291,7 @@ function showPinError() {
     enteredPin = '';
     updatePinDots();
     if (elements.lockMessage) {
-      elements.lockMessage.textContent = 'Enter your PIN';
+      elements.lockMessage.textContent = t('Enter your PIN');
       elements.lockMessage.classList.remove('error');
     }
   }, 500);
@@ -3279,7 +3301,7 @@ function startSetPin() {
   isSettingPin = true;
   showLockScreen();
   if (elements.lockMessage) {
-    elements.lockMessage.textContent = 'Create a 4-digit PIN';
+    elements.lockMessage.textContent = t('Create a 4-digit PIN');
   }
 }
 
@@ -3403,14 +3425,7 @@ function setupFoldersAndPinListeners() {
         return;
       }
 
-      const folderId = pill.dataset.folderId;
-      if (folderId === 'personal') {
-        applyPrimaryListFilter('personal');
-      } else if (folderId === 'work') {
-        applyPrimaryListFilter('work');
-      } else if (folderId === 'all') {
-        applyPrimaryListFilter('all');
-      }
+      filterByFolder(pill.dataset.folderId);
     });
   }
 
@@ -3576,7 +3591,7 @@ async function setReminder() {
     const reminderDate = new Date(reminderTime);
     const timeStr = reminderDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const dateStr = reminderDate.toLocaleDateString([], { month: 'short', day: 'numeric' });
-    showToast(`⏰ Reminder set for ${dateStr} at ${timeStr}`);
+    showToast(`Reminder set for ${dateStr} at ${timeStr}`);
 
     if (!onboardingState.reminderCreated) {
       await saveOnboardingState({ reminderCreated: true });
@@ -3600,7 +3615,7 @@ async function removeReminder() {
   currentNote.reminder = null;
   
   updateReminderBar();
-  showToast('🔕 Reminder removed');
+  showToast('Reminder removed');
 }
 
 function updateReminderBar() {
@@ -3642,13 +3657,13 @@ function updateReminderBar() {
     
     // Update button to show it has reminder
     if (elements.reminderBtn) {
-      elements.reminderBtn.textContent = '🔔';
+      elements.reminderBtn.classList.add('has-reminder');
       elements.reminderBtn.title = 'Edit reminder';
     }
   } else {
     elements.reminderBar.style.display = 'none';
     if (elements.reminderBtn) {
-      elements.reminderBtn.textContent = '🔔';
+      elements.reminderBtn.classList.remove('has-reminder');
       elements.reminderBtn.title = 'Set reminder';
     }
   }
@@ -3680,7 +3695,7 @@ async function checkOpenFromNotification() {
     // Open the note
     const note = await db.getNote(result.openNoteId);
     if (note) {
-      openNote(result.openNoteId);
+      await openNote(result.openNoteId);
     }
   }
 }

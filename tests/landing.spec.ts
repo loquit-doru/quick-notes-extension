@@ -61,3 +61,40 @@ test.describe('Quick Notes landing page', () => {
     expect(bodyText).toMatch(/Edge/i);
   });
 });
+
+test('clip demo handles optional context, editing and reset at all widths', async ({page},info) => {
+  for (const width of [1440,390,320]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto('/');
+    await page.screenshot({path:info.outputPath('landing-'+width+'.png'),animations:'disabled'});
+    await page.getByLabel('Keep source link').uncheck();
+    await page.getByRole('button',{name:/Save to Quick Notes/}).click();
+    await expect(page.locator('.saved small')).toHaveCount(0);
+    await page.getByLabel('Edit sample note').fill('Testing');
+    await page.getByLabel('Complete sample task').check();
+    await expect(page.locator('.saved')).toContainText('1 / 1');
+    await page.getByText('Reset demo').click();
+    await page.getByRole('button',{name:/Save to Quick Notes/}).click();
+    await expect(page.locator('.saved small')).toBeVisible();
+    await expect(page.getByLabel('Edit sample note')).not.toHaveValue('Testing');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+  }
+});
+test('all guides have canonical links, sitemap entries and both stores',async ({page,request})=>{
+  await page.goto('/');
+  const links=await page.locator('#guides a').evaluateAll(nodes=>nodes.map(el=>el.getAttribute('href')!));
+  expect(links).toHaveLength(5);
+  const index=await (await request.get('/llms.txt')).text();
+  const sitemap=await (await request.get('/sitemap.xml')).text();
+  const data=await page.locator('script[type="application/ld+json"]').first().textContent();
+  expect(JSON.parse(data!)['@graph'][0].offers[1].price).toBe(2.99);
+  for(const path of links){
+    expect(sitemap).toContain(path);
+    expect(index).toContain(path);
+    await page.goto(path);
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href',new RegExp(path+'$'));
+    await expect(page.locator('article h2')).toHaveCount(3);
+    await expect(page.getByText('Add to Edge')).toHaveAttribute('href', EDGE_STORE_URL);
+    await expect(page.getByText('Add to Chrome')).toHaveAttribute('href',CHROME_STORE_URL);
+  }
+});

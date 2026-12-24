@@ -24,3 +24,6 @@ workers/.wrangler/
 test-results/
 playwright-report/
 blob-report/
+
+# Generated deliverables (templates PDF, free-pack zip)
+output/

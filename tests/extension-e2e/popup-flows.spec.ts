@@ -219,7 +219,7 @@ test.describe('H. Reminder UI / storage', () => {
 
     const noteReminder = await popupPage.evaluate(async (id) => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('QuickNotesDB', 4);
+        const request = indexedDB.open('QuickNotesDB');
         request.onerror = () => reject(request.error);
         request.onsuccess = () => resolve(request.result);
       });
@@ -335,47 +335,59 @@ test.describe('I. ExtensionPay checkout', () => {
       { timeout: 30_000 }
     );
 
-    const triggerCheckout = async () => {
-      await page.locator('#proHeaderBtn').click();
-      const upgradeVisible = await page
-        .locator('#upgradeBtn')
-        .isVisible()
-        .catch(() => false);
-      if (upgradeVisible) {
-        await page.locator('#upgradeBtn').click();
-      } else {
-        await page.evaluate(() => {
-          (window as Window & { QuickNotesPro: { openPaymentPage: () => void } }).QuickNotesPro.openPaymentPage();
-        });
-      }
-    };
+    // Exercise the real upgrade button. The common fixture starts as a paid user.
+    await page.evaluate(() => chrome.storage.local.set({ proUnlocked: false }));
+    await page.reload();
+    await page.locator('#trialUpgradeBtn').click();
+    await expect(page.locator('#upgradeBtn')).toBeVisible();
 
-    const paymentPagePromise = extensionContext.waitForEvent('page', {
-      timeout: 20_000,
-      predicate: (p) => /extensionpay\.com/i.test(p.url())
-    });
-
-    await triggerCheckout();
-
-    let opened = false;
-    const paymentPage = await paymentPagePromise.catch(() => null);
-    if (paymentPage) {
-      expect(paymentPage.url()).toMatch(/extensionpay\.com/i);
-      opened = true;
+    // A created tab can still be about:blank when Playwright first sees it.
+    const paymentPagePromise = extensionContext.waitForEvent('page', { timeout: 30_000 });
+    await page.locator('#upgradeBtn').click();
+    const paymentPage = await paymentPagePromise;
+    try {
+      await paymentPage.waitForURL(url => url.hostname === 'extensionpay.com' &&
+        url.pathname.includes('/choose-plan'), { waitUntil: 'commit', timeout: 30_000 });
+    } finally {
       await paymentPage.close();
     }
-
-    if (!opened) {
-      const extPayPages = extensionContext.pages().filter((p) => /extensionpay\.com/i.test(p.url()));
-      expect(extPayPages.length, 'ExtensionPay checkout should open extensionpay.com').toBeGreaterThan(0);
-      for (const p of extPayPages) {
-        if (p !== page) await p.close();
-      }
-      opened = true;
-    }
-
-    expect(opened).toBe(true);
     await assertNoCriticalErrors(monitor, page, testInfo.title);
     await page.close();
   });
+});
+
+test('Community tools and guided first run preserve notebook data', async ({popupPage: page}) => {
+  await page.evaluate(() => chrome.storage.local.set({hasLaunched:false}));
+  await page.reload();
+  await expect(page.locator('#tourStep')).toHaveText('1 / 3');
+  await page.locator('#tourNext').click();
+  await expect(page.locator('#tourText')).toContainText('side panel');
+  await page.locator('#tourNext').click();
+  await expect(page.locator('#tourText')).toContainText('JSON');
+  await page.locator('#welcomeStartBtn').click();
+  await page.locator('#noteContentEditor').fill('Settings');
+  await page.locator('#backBtn').click();
+  await page.evaluate(() => chrome.storage.local.set({newsVersion:chrome.runtime.getManifest().version}));
+  await page.reload();
+  await expect(page.locator('#settingsBtn')).toHaveClass(/news-dot/);
+  await page.locator('#settingsBtn').click();
+  await expect(page.locator('#news p')).toBeVisible();
+  await expect(page.locator('.community a')).toHaveAttribute('href', /^mailto:quicknotes.extension@gmail.com\?subject=Quick%20Notes%20feedback$/);
+  await page.evaluate(() => Object.defineProperty(navigator,'clipboard',{value:{writeText:(text:string)=>{document.body.dataset.clip=text}}}));
+  if(process.env.QN_BROWSER==='msedge') expect(await page.evaluate(()=>navigator.userAgent)).toMatch(/Edg\//);
+  await page.locator('#copyStore').click();
+  await expect(page.locator('#copyResult')).toHaveText('Link copied');
+  await expect(page.locator('body')).toHaveAttribute('data-clip', process.env.QN_BROWSER==='msedge' ? /microsoftedge.*bpf/ : /chromewebstore.*nompe/);
+  for(const [code,label] of Object.entries({ro:'Notiță nouă',de:'Neue Notiz',es:'Nueva nota',it:'Nuova nota',fr:'Nouvelle note',pt:'Nova nota',en:'New note'})) {
+    await page.locator('#uiLanguage').selectOption(code);
+    await expect(page.locator('html')).toHaveAttribute('lang',code);
+    await expect(page.locator('#newNoteBtn')).toContainText(label);
+    if(code==='ro') {
+      const menu = await page.evaluate(async () => (await import('/shared/capture.js')).selectionMenu());
+      expect(menu[0].title).toEqual('Salvează în Quick Notes');
+    }
+    await expect(page.locator('.note-card').first()).toContainText('Settings');
+    await expect(page.locator('#settingsBtn')).not.toHaveClass(/news-dot/);
+    await page.locator('#settingsBtn').click();
+  }
 });

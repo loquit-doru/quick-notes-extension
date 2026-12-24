@@ -4,6 +4,15 @@ Copy the matching block into **Developer Dashboard → Quick Notes → Package �
 
 ---
 
+## v1.8.1
+
+- Save selected text from the right-click menu and keep the source link when page context is enabled.
+- Keep Quick Notes beside the page in the side panel, add tasks and restore up to 20 previous versions per note.
+- Choose a light or dark theme, compact or comfortable lists, note colors and Focus mode.
+- Take the new three-step tour and switch the main controls between English, German, Spanish, French, Italian, Portuguese and Romanian.
+- Share the public store link or send feedback from Settings. Your notes stay local.
+- Recover recent edits after closing the popup and keep Pro backups running in the background.
+
 ## v1.8.0 — paste into dashboard (English)
 
 ```

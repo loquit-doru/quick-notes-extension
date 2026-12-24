@@ -2,6 +2,7 @@
 
 /** Bump when chrome.storage.local migrations change. */
 export const STORAGE_SCHEMA_VERSION = 2;
+export const FREE_NOTE_LIMIT = 10;
 
 /** Review queue statuses stored on each note. */
 export const REVIEW_STATUS = {
@@ -34,7 +35,7 @@ export function getStoreReviewUrl(extensionId, userAgent = '') {
   if (/\bEdg\//.test(userAgent)) {
     return STORE_REVIEW_URLS.bpflnjinelkgbnbbjjddggnahdjhmadn;
   }
-  if (/\bChrome\//.test(userAgent)) {
+  if (/\b(?:Headless)?Chrome\//.test(userAgent)) {
     return STORE_REVIEW_URLS.nompejhpnnehhnedkgklfgpdgcfhkfem;
   }
   return null;
@@ -45,8 +46,8 @@ export function getStoreReviewUrl(extensionId, userAgent = '') {
  * Keeps gating and UI experiments in one place.
  */
 export const FEATURE_FLAGS = {
-  saveSelection: false,
-  sidePanel: false,
+  saveSelection: true,
+  sidePanel: true,
   proFeatureGates: false,
   advancedExportImport: false,
   advancedLocalSearch: false

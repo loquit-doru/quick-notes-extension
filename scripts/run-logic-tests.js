@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { REPO_ROOT } from './lib/qa-shared.js';
 
 const tests = [
+  'tests/logic/editor-data.test.js',
   'tests/logic/url-utils.test.js',
   'tests/logic/note-filters.test.js',
   'tests/logic/license-devices.test.js',

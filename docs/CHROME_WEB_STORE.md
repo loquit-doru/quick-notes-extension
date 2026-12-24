@@ -1,11 +1,11 @@
 # Browser store release checklist (Chrome Web Store & Microsoft Edge Add-ons)
 
-Quick Notes v**1.7.2** (see `manifest.json`). Worker API: `https://quick-notes-pro.apiworkersdev.workers.dev` (not bundled in the zip).
+Quick Notes v**1.8.1** (see `manifest.json`). Worker API: `https://quick-notes-pro.apiworkersdev.workers.dev` (not bundled in the zip).
 
 **Build the ZIP with `npm run build:zip`** — it packs an explicit include list and refuses to overwrite an existing version. Then `npm run check:zip` to validate it. To prove the packaged artifact actually runs (not just the working tree), extract it and point the E2E suite at it:
 
 ```powershell
-Expand-Archive quick-notes-v1.7.2.zip -DestinationPath $env:TEMP\qn-check -Force
+Expand-Archive quick-notes-v1.8.1.zip -DestinationPath $env:TEMP\qn-check -Force
 $env:QN_EXTENSION_PATH = "$env:TEMP\qn-check"; npm run test:extension:e2e
 ```
 
@@ -15,7 +15,7 @@ $env:QN_EXTENSION_PATH = "$env:TEMP\qn-check"; npm run test:extension:e2e
 
 ## How to verify (maintainer)
 
-1. `manifest.json` → `version` is **1.7.1**, no `homepage_url` (optional; use GitHub Pages `index.html` if hosted).
+1. `manifest.json` → `version` is **1.8.1**, no `homepage_url` (optional; use GitHub Pages `index.html` if hosted).
 2. Build zip (below) → load unpacked from extracted folder OR upload zip in [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
 3. Privacy policy URL returns **200** over HTTPS (see [Privacy policy URL](#privacy-policy-url)).
 4. Worker: `STRIPE_ALLOWLIST=""` in `workers/wrangler.toml` and `wrangler secret put STRIPE_SECRET_KEY` set → `cd workers && wrangler deploy`.
@@ -30,10 +30,10 @@ Use this when Quick Notes is **already live** on the Chrome Web Store. You are p
 
 | File | Field | Value |
 |------|--------|--------|
-| `manifest.json` | `version` | **1.7.0** (was 1.6.1) |
-| `package.json` | `version` | **1.7.0** (keep in sync) |
+| `manifest.json` | `version` | **1.8.1** (was 1.8.0) |
+| `package.json` | `version` | **1.8.1** (keep in sync) |
 
-**Why 1.7.0 (minor)?** This release adds user-facing features (multi-line notes, restore purchase, backup, update notifications) plus bug fixes. Use **1.6.2** only if you ship fixes-only with no new features.
+Version 1.8.1 adds onboarding, language controls and sharing. See [the launch playbook](marketing/README.md).
 
 Manifest `version` must be **strictly higher** than the version currently published in the dashboard.
 
@@ -50,15 +50,15 @@ See `docs/STRIPE_RESTORE.md` for secrets and smoke-testing **Restore purchase**.
 
 ### Build upload zip
 
-Same contents and exclusions as [§2 Build upload zip](#2-build-upload-zip). Output filename should match the version, e.g. `quick-notes-v1.7.0.zip`.
+Same contents and exclusions as [§2 Build upload zip](#2-build-upload-zip). Output filename should match the version, e.g. `quick-notes-v1.8.1.zip`.
 
 ### Upload in Developer Dashboard
 
 1. Open [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
 2. Select the existing **Quick Notes** item (do **not** create a new listing).
 3. Go to **Package** (or **Build** → **Upload new package**, depending on UI).
-4. **Upload** `quick-notes-v1.7.0.zip`.
-5. In **What's new**, paste the English text from [`RELEASE_NOTES.md`](../RELEASE_NOTES.md) (v1.7.0 block).
+4. **Upload** `quick-notes-v1.8.1.zip`.
+5. In **What's new**, paste the English text from [`RELEASE_NOTES.md`](../RELEASE_NOTES.md) (v1.8.1 block).
 6. **Privacy policy:** change the URL only if collection/sharing practices changed; otherwise leave as-is.
 7. **Permissions:** if `manifest.json` permissions did not change, justification text usually stays the same; Google may still re-review host/content scripts.
 8. Submit for review.
@@ -66,7 +66,7 @@ Same contents and exclusions as [§2 Build upload zip](#2-build-upload-zip). Out
 ### What you do *not* need for an update
 
 - **No new $5 developer registration fee** — that applies to the first account/item only.
-- **No new store listing** unless you want to change description, screenshots, or category.
+- Update existing listings with the seven localized descriptions and current screenshots.
 - **No zip of `workers/`** — API is deployed with Wrangler, not CWS.
 
 ### Review expectations
@@ -76,7 +76,7 @@ Same contents and exclusions as [§2 Build upload zip](#2-build-upload-zip). Out
 
 ### Pre-upload checklist (update)
 
-- [ ] `manifest.json` / `package.json` version = **1.7.0**
+- [ ] `manifest.json` / `package.json` version = **1.8.1**
 - [ ] Worker deployed if restore/API changed (`wrangler deploy`)
 - [ ] Zip built; no `node_modules`, `.env`, `wrangler.toml`, or secrets inside
 - [ ] Smoke test on clean profile (restore, backup download, multi-line note, reminder)
@@ -104,7 +104,7 @@ The store package is the **extension root only** — not the Cloudflare Worker.
 
 ### Include
 
-- `manifest.json`, `background/`, `popup/`, `storage/`, `lib/`, `icons/`, `shared/`, `privacy.html`
+- `manifest.json`, `package.json`, `_locales/`, `background/`, `popup/`, `storage/`, `lib/`, `icons/`, `shared/`, `privacy.html`
 - Any other paths referenced in `manifest.json`
 
 ### Exclude
@@ -115,31 +115,9 @@ The store package is the **extension root only** — not the Cloudflare Worker.
 - `screenshots/` (local only; upload separately in dashboard)
 - `*.zip`, `*.log`, `.env*`, secrets
 
-### PowerShell (from repo root)
+### Reproducible build
 
-```powershell
-$version = "1.7.1"
-$root = "c:\Users\quit\Desktop\quick-notes"
-$staging = Join-Path $env:TEMP "quick-notes-cws-pack"
-$zip = Join-Path $root "quick-notes-v$version.zip"
-
-if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
-New-Item -ItemType Directory -Path $staging | Out-Null
-
-$include = @(
-  "manifest.json", "privacy.html", "package.json",
-  "background", "popup", "storage", "lib", "icons", "shared"
-)
-foreach ($item in $include) {
-  Copy-Item (Join-Path $root $item) -Destination $staging -Recurse -Force
-}
-
-if (Test-Path $zip) { Remove-Item $zip -Force }
-Compress-Archive -Path "$staging\*" -DestinationPath $zip
-Write-Host "Created: $zip"
-```
-
-Reload unpacked from `$staging` or upload `$zip` in the developer dashboard.
+Use the build and validation commands at the top of this document. The upload archive includes _locales at its root. Keep the promotional kit separate.
 
 ---
 
@@ -147,8 +125,8 @@ Reload unpacked from `$staging` or upload `$zip` in the developer dashboard.
 
 | Asset | Spec |
 |-------|------|
-| **Icon** | 128×128 PNG — `icons/icon128.png` (also 16/32/48 in manifest) |
-| **Screenshots** | At least 1; recommend 3–5 at **1280×800** or **640×400** (store UI). Capture: main list, editor, folders (Pro), settings backup, Pro upgrade. Store locally in `screenshots/` (gitignored). |
+| **Icon** | 128×128 PNG — `icons/qn-128.png` (also 16/32/48 in manifest) |
+| **Screenshots** | At least 1; recommend 3–5 at **1280×800** or **640×400** (store UI). Use Inbox, editor with tasks, full list, Pro search and backup settings. Store locally in `screenshots/` (gitignored). |
 | **Promo tile** | Optional 440×280 |
 | **Marquee** | Optional 1400×560 |
 
@@ -162,11 +140,7 @@ For **updates**, new screenshots are optional unless the UI changed significantl
 
 Chrome Web Store requires a **public HTTPS** privacy policy.
 
-**Suggested (GitHub Pages):**
-
-1. Enable Pages on the repo (branch `main`, folder `/` or `/docs` if you add a `docs/index` redirect).
-2. Host `privacy.html` at e.g. `https://<user>.github.io/quick-notes/privacy.html`
-3. Enter that URL in the dashboard **Privacy policy** field.
+Verify https://getquicknotes.vercel.app/privacy before updating either store listing.
 
 Bundled `privacy.html` is also available via `chrome-extension://<id>/privacy.html` but reviewers expect a normal HTTPS link.
 
@@ -176,7 +150,7 @@ Bundled `privacy.html` is also available via `chrome-extension://<id>/privacy.ht
 
 ## 5. Single purpose
 
-**Single purpose:** Fast local note-taking in the browser toolbar popup — capture, organize, and remind without a cloud account.
+**Single purpose:** Fast local note-taking in a toolbar popup and side panel — capture, organize, and remind without a cloud account.
 
 The extension does not modify web pages except the ExtensionPay checkout domain (`extensionpay.com`) for card payments.
 
@@ -187,9 +161,11 @@ The extension does not modify web pages except the ExtensionPay checkout domain 
 | Permission | Justification |
 |------------|---------------|
 | **storage** | Save notes metadata, settings, trial state, PIN hash, reminder schedules, and local backup snapshots in `chrome.storage.local`. |
-| **activeTab** | When the user enables “Include page context”, read the active tab’s URL, title, and favicon once to attach to a new note (popup only, after user opens the extension). |
-| **alarms** | Schedule note reminders at user-chosen date/time. |
-| **notifications** | Display reminder notifications when alarms fire; notify when an extension update is ready or applied. |
+| **activeTab** | When the user enables “Include page context”, read the active tab’s URL, title, and favicon once to attach to a new note when available after user interaction. |
+| **contextMenus** | Save text the user explicitly selects to Inbox or a folder from the right-click menu. |
+| **sidePanel** | Keep the local notebook open alongside a page while browsing. |
+| **alarms** | Schedule reminders and retry local backups after worker suspension. |
+| **notifications** | Show reminders, selection capture errors and extension update notices. |
 
 **Host permissions:** None in manifest (license API called via `fetch` from extension pages).
 
@@ -207,7 +183,7 @@ Run on a **clean Chrome profile** (or incognito guest with only this extension):
 - [ ] Popup opens (toolbar + **Ctrl+Shift+Q**)
 - [ ] Create, edit, save, delete note; trash shows correct retention hint (24h free / 7d Pro)
 - [ ] Multi-line note: Enter adds new lines; list preview shows line breaks
-- [ ] 7-day trial: Pro features visible; after trial simulation, 5-note / 500-char limits apply
+- [ ] Pro trial for seven active days, then 10 active notes without a character cap
 
 ### Pro & payments (staging)
 
@@ -229,7 +205,7 @@ Run on a **clean Chrome profile** (or incognito guest with only this extension):
 
 ### Privacy & policy
 
-- [ ] Settings footer shows version **1.7.0** (matches manifest)
+- [ ] Settings footer shows version **1.8.1** (matches manifest)
 - [ ] Privacy link opens `privacy.html`
 - [ ] Dashboard privacy URL matches hosted policy
 

@@ -10,14 +10,14 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO_ROOT } from './lib/qa-shared.js';
 
 /** Everything the extension needs at runtime, and nothing else. */
 const INCLUDE = [
   'manifest.json',
+  '_locales',
   'privacy.html',
   'package.json',
   'background',
@@ -53,22 +53,14 @@ if (existsSync(zipPath)) {
   process.exit(1);
 }
 
-const staging = mkdtempSync(join(tmpdir(), 'quick-notes-zip-'));
-try {
-  for (const rel of INCLUDE) {
-    cpSync(join(REPO_ROOT, rel), join(staging, rel), { recursive: true });
-  }
-
-  // -Path <dir>\* keeps entries at the archive root; passing the directory itself
-  // would nest everything one level down and the manifest would not be found.
-  const ps = `Compress-Archive -Path '${staging.replace(/'/g, "''")}\\*' -DestinationPath '${zipPath.replace(/'/g, "''")}' -CompressionLevel Optimal`;
-  const r = spawnSync('powershell', ['-NoProfile', '-Command', ps], { stdio: 'inherit' });
-  if (r.status !== 0) {
-    console.error('Compress-Archive failed.');
-    process.exit(r.status ?? 1);
-  }
-} finally {
-  rmSync(staging, { recursive: true, force: true });
+// Windows ships bsdtar. Explicit arguments keep the manifest at the ZIP root
+// without a staging directory or a dependency on PowerShell's Archive module.
+const result = spawnSync('tar.exe', ['-a', '-cf', zipPath, ...INCLUDE], {
+  cwd: REPO_ROOT, stdio: 'inherit'
+});
+if (result.status !== 0) {
+  console.error(result.error?.message || 'ZIP creation failed.');
+  process.exit(result.status ?? 1);
 }
 
 const sizeKb = Math.round(statSync(zipPath).size / 1024);

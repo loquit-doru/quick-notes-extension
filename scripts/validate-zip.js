@@ -109,6 +109,8 @@ try {
 
 if (manifestJson) {
   const manifest = JSON.parse(manifestJson);
+  const namedVersion = /^quick-notes-v([0-9.]+)\.zip$/.exec(basename(zipPath))?.[1];
+  if (namedVersion && namedVersion !== manifest.version) fail('ZIP filename does not match manifest version');
   const perms = manifest.permissions || [];
   if (perms.includes('tabs')) {
     fail('ZIP manifest includes forbidden tabs permission');
@@ -156,7 +158,12 @@ for (const prefix of requiredPrefixes) {
   }
 }
 
-for (const item of ['privacy.html', 'popup/popup.html', 'popup/popup.js']) {
+for (const item of [
+  ...(manifestJson && JSON.parse(manifestJson).default_locale ? ['popup/community.js', 'shared/language.js', ...['en','de','es','fr','it','pt_BR','ro'].map(l => '_locales/' + l + '/messages.json')] : []),
+  'privacy.html', 'popup/popup.html', 'popup/popup.js', 'popup/views.js', 'popup/editor-tools.js',
+  'shared/editor-data.js', 'shared/capture.js', 'background/service-worker.js',
+  'background/capture.js', 'background/backups.js', 'storage/db.js', 'storage/backup.js'
+]) {
   if (!entrySet.has(item)) {
     fail(`ZIP missing required file: ${item}`);
   } else {

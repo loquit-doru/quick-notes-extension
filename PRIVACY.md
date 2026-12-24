@@ -1,6 +1,6 @@
 # Quick Notes — Privacy Policy
 
-Last updated: May 26, 2026
+Last updated: December 20, 2026
 
 ## Summary
 
@@ -10,10 +10,10 @@ If you choose optional **Pro payment or license restore**, limited data (such as
 
 ## What stays on your device
 
-- Note text and titles — **IndexedDB** (`QuickNotesDB`)
+- Selected text, note titles and bodies, checklists, pending drafts and up to 20 previous versions per note — **IndexedDB** (`QuickNotesDB`)
 - Folders and trash — **IndexedDB**
 - Settings, trial state, reminder schedules, and a **hashed PIN** (if you enable PIN lock) — **browser extension local storage**
-- Optional **page context** (URL, page title, favicon) saved **only when you create a note with “Include page context” enabled** — stored locally with that note
+- Optional **page context** (URL, page title, favicon) saved **when you create a note or save selected text with “Include page context” enabled** — stored locally with that note
 - **Review status** (new / reviewed / archived) for your inbox workflow — stored locally on each note
 
 Notes do **not** leave your browser unless **you** export them (JSON, Markdown, or plain text).
@@ -33,14 +33,16 @@ Notes do **not** leave your browser unless **you** export them (JSON, Markdown, 
 |------------|------------------|
 | **storage** | Save settings, trial state, reminders, license flags, and local backup snapshots |
 | **activeTab** | When you open the popup and create a note, optionally read the **current tab’s** URL, title, and favicon for note context |
-| **alarms** | Schedule note reminders at times you choose |
-| **notifications** | Show reminder alerts and optional extension update notices |
+| **contextMenus** | Save selected text when you choose Quick Notes in the right-click menu |
+| **sidePanel** | Show Quick Notes beside the current page |
+| **alarms** | Schedule reminders and retry local backups |
+| **notifications** | Show reminders, capture errors and update notices |
 
 There is **no** broad `tabs` permission and **no** host permission to read all websites.
 
-## Third-party services (optional — Pro / payments only)
+## License checks and payments
 
-These apply **only** if you use paid upgrade or restore features:
+The extension can check for an existing purchase in the background when it opens. The check uses a license identifier. Payment and email-based recovery are optional.
 
 | Service | Purpose | Data involved |
 |---------|---------|---------------|

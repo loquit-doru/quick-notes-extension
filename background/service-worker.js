@@ -1,7 +1,10 @@
 // Quick Notes - Service Worker
 // Handles global shortcuts and reminders
 
-importScripts('../shared/extpay-config.js', '../lib/ExtPay.js');
+import '../shared/extpay-config.js';
+import '../lib/ExtPay.js';
+import './capture.js';
+import './backups.js';
 
 const EXTPAY_EXTENSION_ID = QUICK_NOTES_EXTPAY.EXTENSION_ID;
 const extpay =
@@ -138,8 +141,6 @@ if (extpay) {
   });
 }
 
-syncExtensionPayProStatus();
-
 const DEBUG = false;
 
 function debugLog(...args) {
@@ -198,7 +199,8 @@ chrome.runtime.onInstalled.addListener((details) => {
 
     chrome.storage.local.set({
       settings: {
-        theme: 'dark',
+        theme: 'auto',
+        density: 'comfortable',
         quickAddMode: false,
         includeContext: true,
         fastMode: false
@@ -209,6 +211,8 @@ chrome.runtime.onInstalled.addListener((details) => {
 
   if (details.reason === 'update') {
     debugLog('Quick Notes updated:', details.previousVersion, '→', chrome.runtime.getManifest().version);
+    const current = chrome.runtime.getManifest().version;
+    if (details.previousVersion !== current) chrome.storage.local.set({ newsVersion: current });
     notifyUpdateApplied(details.previousVersion);
   }
 
@@ -258,7 +262,8 @@ async function rescheduleAllReminders() {
     const result = await chrome.storage.local.get(['reminders']);
     const reminders = result.reminders || {};
 
-    await chrome.alarms.clearAll();
+    const alarms = await chrome.alarms.getAll();
+    await Promise.all(alarms.filter(a => a.name.startsWith('reminder_')).map(a => chrome.alarms.clear(a.name)));
 
     const now = Date.now();
     let rescheduled = 0;

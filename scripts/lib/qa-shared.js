@@ -10,6 +10,7 @@ export const REPO_ROOT = resolve(import.meta.dirname, '../..');
 /** Paths that ship in the store ZIP (see docs/CHROME_WEB_STORE.md). */
 export const RELEASE_INCLUDE = [
   'manifest.json',
+  '_locales',
   'privacy.html',
   'package.json',
   'background',
@@ -24,7 +25,9 @@ export const ALLOWED_PERMISSIONS = new Set([
   'storage',
   'activeTab',
   'alarms',
-  'notifications'
+  'notifications',
+  'contextMenus',
+  'sidePanel'
 ]);
 
 /** Optional permissions that must not appear without review. */

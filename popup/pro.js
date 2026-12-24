@@ -416,6 +416,7 @@ async function grantProLocally() {
 
 // Export for use in popup.js
 window.QuickNotesPro = {
+  readProUnlocked,
   isPro,
   checkExtensionPayPro,
   checkServerProStatus,

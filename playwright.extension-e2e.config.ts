@@ -11,6 +11,8 @@ export default defineConfig({
   timeout: 90_000,
   reporter: [['list']],
   use: {
-    ...devices['Desktop Chrome']
+    ...devices['Desktop Chrome'],
+    // Keep the installed browser identity, especially when testing Edge.
+    userAgent: undefined
   }
 });

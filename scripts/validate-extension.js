@@ -73,6 +73,18 @@ if (!existsSync(manifestPath)) {
       ok('manifest_version is 3');
     }
 
+    if (manifest.default_locale) {
+      for (const locale of ['de','es','fr','it','pt_BR','ro','en']) {
+        const strings = readJson(join(root, '_locales', locale, 'messages.json'));
+        const name = strings?.appName?.message || '';
+        const description = strings?.appDescription?.message || '';
+        if (!name.startsWith('Quick Notes') || name.length > 75 || !description || description.length > 132) fail('Invalid listing for ' + locale);
+        if (locale === manifest.default_locale) {
+          if (manifest.name === '__MSG_appName__') manifest.name = name;
+          if (manifest.description === '__MSG_appDescription__') manifest.description = description;
+        }
+      }
+    }
     // Store title is keyword-bearing, but must stay branded and within the
     // Chrome Web Store limit of 75 characters.
     if (!(manifest.name || '').startsWith('Quick Notes')) {
@@ -188,6 +200,10 @@ if (!existsSync(manifestPath)) {
     } else {
       ok(`service worker exists: ${sw}`);
     }
+
+    const panel = manifest.side_panel?.default_path?.split('?')[0];
+    if (!panel || !fileExists(panel)) fail('Side panel page missing');
+    if (manifest.background?.type !== 'module') fail('The worker requires ES modules');
 
     const popup = manifest.action?.default_popup;
     if (!popup) {

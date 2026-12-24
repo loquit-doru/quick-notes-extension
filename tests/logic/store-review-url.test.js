@@ -1,3 +1,5 @@
+import {storeLink} from '../../popup/community.js';
+import {languageOf, t, languages, tour} from '../../shared/language.js';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { STORE_REVIEW_URLS, getStoreReviewUrl } from '../../shared/config.js';
@@ -44,4 +46,18 @@ describe('getStoreReviewUrl', () => {
   it('points the Chrome listing straight at the reviews tab', () => {
     assert.match(STORE_REVIEW_URLS[CHROME_ID], /\/reviews$/);
   });
+});
+
+it('shares only the store URL and never a review or note URL',()=>{
+  assert.equal(storeLink(CHROME_ID,EDGE_UA),'https://chromewebstore.google.com/detail/quick-notes/'+CHROME_ID);
+  assert.equal(storeLink(EDGE_ID,CHROME_UA),'https://microsoftedge.microsoft.com/addons/detail/quick-notes/'+EDGE_ID);
+  assert.equal(storeLink('','other'),'https://getquicknotes.vercel.app/');
+});
+it('supports regional languages and preserves folder text verbatim',()=>{
+  assert.equal(languageOf('pt-BR'),'pt');
+  assert.equal(languageOf('ja'),'en');
+  for(const lang of languages.slice(1)) {
+    for(const step of tour) assert.notEqual(t(step,'',lang),step);
+    assert.ok(t('Save to {x}', '$& Settings', lang).includes('$& Settings'));
+  }
 });
