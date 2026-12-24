@@ -75,7 +75,7 @@ export function StoreButtons({
       : "flex flex-col sm:flex-row gap-3";
 
   return (
-    <div className={wrap}>
+    <div className={wrap+" stores"}>
       <StoreLink
         href={CHROME_WEB_STORE_URL}
         label="Add to Chrome"

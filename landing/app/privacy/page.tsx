@@ -18,9 +18,9 @@ export const metadata: Metadata = {
 };
 
 const LOCAL_STORAGE = [
-  "Notes, folders, and trash: IndexedDB in your browser",
+  "Notes, selected text, tasks, pending drafts, up to 20 prior versions per note, folders and trash use IndexedDB in your browser",
   "Settings, reminders, trial state, and a hashed PIN (if enabled): browser extension local storage",
-  "Optional page context (URL, title, favicon): saved locally with the note when you enable “Include page context” and create a note from the popup",
+  "Optional page context (URL, title, favicon): saved locally with the note when you enable “Include page context” and create a note or save selected text",
   "Review status (new / reviewed / archived) for your inbox — stored locally on each note",
   "Page Memory surfaces related notes on the current page or site — matching happens locally; URLs are not sent to our servers",
   "No cloud sync of note text — notes stay in your browser unless you export them"
@@ -36,8 +36,10 @@ const NOT_DONE = [
 const PERMISSIONS: Array<[string, string]> = [
   ["storage", "Local settings, reminders, license flags, and backup snapshots"],
   ["activeTab", "Optional page URL, title, and favicon when you open the popup and create a note"],
-  ["alarms", "Schedule note reminders"],
-  ["notifications", "Show reminder alerts and optional update notices"]
+  ["contextMenus", "Save selected text when you choose Quick Notes in the right-click menu"],
+  ["sidePanel", "Keep notes open beside a page"],
+  ["alarms", "Schedule reminders and retry local backups"],
+  ["notifications", "Show reminders, capture errors and update notices"]
 ];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -72,7 +74,7 @@ export default function PrivacyPage() {
       <h1 className="mt-6 text-3xl font-bold tracking-tight text-white sm:text-4xl">
         Privacy Policy
       </h1>
-      <p className="mt-2 text-sm text-slate-400">Last updated: May 26, 2026</p>
+      <p className="mt-2 text-sm text-slate-400">Last updated: December 20, 2026</p>
 
       <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.04] p-5 text-slate-200">
         <strong className="text-white">Summary:</strong> Your notes stay on your device. Quick
@@ -111,7 +113,8 @@ export default function PrivacyPage() {
         </div>
       </Section>
 
-      <Section title="Third-party services (optional — Pro only)">
+      <Section title="License checks and payments">
+        <p>Quick Notes can check for a purchase in the background using a license identifier. Payment and email recovery are optional.</p>
         <p>
           <strong className="text-white">ExtensionPay / Stripe</strong> &mdash; Card payments.
           Payment details are handled by Stripe; Quick Notes does not store card numbers.

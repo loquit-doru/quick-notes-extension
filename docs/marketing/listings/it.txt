@@ -1,0 +1,13 @@
+Quick Notes – Blocco note offline e ritagli web
+
+Salva il testo con la fonte, scrivi offline e gestisci le attività nel pannello laterale. Senza account.
+
+Seleziona una frase, fai clic destro e scegli “Salva in Quick Notes”. Aggiungi un’attività nella posta in arrivo. Attiva il contesto della pagina per conservare il link originale.
+
+Leggi con il pannello aperto, fissa note, imposta promemoria e recupera fino a 20 versioni precedenti per nota. Esporta in JSON, Markdown o testo.
+
+10 note attive gratis. Prova Pro per 7 giorni di utilizzo. Un solo pagamento di 2,99 USD sblocca note illimitate, ricerca, cartelle, PIN e backup locali.
+
+Le note restano nel profilo del browser senza sincronizzazione cloud. Esporta un backup JSON prima di disinstallare.
+
+quicknotes.extension@gmail.com

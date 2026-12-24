@@ -21,9 +21,9 @@ export const SITE_URL = rawSiteUrl.endsWith("/")
 
 export const site = {
   name: "Quick Notes",
-  title: "Quick Notes — Capture Notes Without Leaving Your Tab",
+  title: "Quick Notes – Offline Notepad & Web Clipper for Chrome and Edge",
   description:
-    "Capture ideas while browsing. Local-first notes with no account, no cloud sync, and optional Pro for power users.",
+    "Save selected text with a source link. Write offline, add tasks in the side panel and export your notes. Free for 10 active notes. No account needed.",
   tagline: "Capture fast • Stay local • Upgrade only if needed",
   urls: {
     chrome: CHROME_WEB_STORE_URL,

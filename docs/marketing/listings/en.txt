@@ -1,0 +1,13 @@
+Quick Notes – Offline Notepad & Web Clipper
+
+Save selected text with the source link, write offline and manage tasks in the side panel. No account needed.
+
+Select a sentence on a web page. Right-click and choose Save to Quick Notes. Open Inbox to edit the clip and add a task. With page context enabled you can return to the source.
+
+Keep the panel open while you read. Pin notes, set reminders and recover up to 20 previous versions per note. Export JSON, Markdown or text.
+
+Free covers 10 active notes. Try Pro for 7 days of use. Pro unlocks unlimited notes, search, folders, PIN and local backups for a one-time $2.99 payment.
+
+Notes stay in this browser profile without cloud sync. Export a JSON backup before uninstalling.
+
+quicknotes.extension@gmail.com

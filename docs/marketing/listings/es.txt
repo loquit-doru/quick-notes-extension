@@ -1,0 +1,13 @@
+Quick Notes – Bloc de notas sin conexión y recortes web
+
+Guarda texto con su fuente, escribe sin conexión y organiza tareas en el panel lateral. Sin cuenta.
+
+Selecciona una frase y haz clic derecho en «Guardar en Quick Notes». Añade una tarea en la bandeja de entrada. Activa el contexto de página para conservar el enlace original.
+
+Lee con el panel abierto, fija notas, crea recordatorios y recupera hasta 20 versiones anteriores por nota. Exporta en JSON, Markdown o texto.
+
+10 notas activas gratis. Prueba Pro durante 7 días de uso. Un solo pago de 2,99 USD desbloquea notas ilimitadas, búsqueda, carpetas, PIN y copias locales.
+
+Las notas se quedan en el perfil del navegador sin sincronización en la nube. Exporta una copia JSON antes de desinstalar.
+
+quicknotes.extension@gmail.com

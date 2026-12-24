@@ -1,0 +1,13 @@
+Quick Notes – Notițe offline și fragmente de pe web
+
+Salvează textul cu sursa lui, scrie offline și organizează sarcini în panoul lateral. Fără cont.
+
+Selectează o frază, fă clic dreapta și alege „Salvează în Quick Notes”. Deschide Inbox și adaugă o sarcină. Activează contextul paginii pentru a păstra linkul către sursă.
+
+Ține panoul deschis în timp ce citești, fixează notițe, setează mementouri și recuperează până la 20 de versiuni anterioare per notiță. Exportă în JSON, Markdown sau text.
+
+10 notițe active gratuite. Încearcă Pro timp de 7 zile de utilizare. O singură plată de 2,99 USD deblochează notițe nelimitate, căutare, dosare, PIN și copii locale.
+
+Notițele rămân în profilul browserului fără sincronizare în cloud. Exportă o copie JSON înainte de dezinstalare.
+
+quicknotes.extension@gmail.com

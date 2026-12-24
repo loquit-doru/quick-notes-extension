@@ -1,0 +1,31 @@
+Zi,Canal,Acțiune,Material,Indicator
+1,Magazine,Confirmă versiunea și salvează referința ultimelor 7 zile,raport.html,Instalări și dezinstalări
+2,Site,Verifică linkurile publice și trimite harta site-ului în Search Console,sitemap.xml,Pagini descoperite
+3,LinkedIn,Verifică reacțiile la postarea din 20 decembrie,reper-2026-12-20.md,Afișări și clicuri
+4,Suport,Răspunde la întrebările despre stocarea locală,FAQ,Întrebări rezolvate
+5,X,Verifică vizibilitatea postării existente fără republicare,reper-2026-12-20.md,Afișări
+6,YouTube Shorts,Verifică durata medie de vizionare a clipului public,reper-2026-12-20.md,Secunde vizionate
+7,Analiză,Înregistrează prima săptămână,raport.html,Instalări nete
+8,Edge,Compară achizițiile din cele două săptămâni complete,reper-2026-12-20.md,Achiziții
+9,YouTube,Verifică termenii prin care spectatorii găsesc demonstrația,YouTube Studio,Vizionări din căutări
+10,Site,Verifică indexarea ghidului de salvare,save-selected-text,Impresii organice
+11,AlternativeTo,Verifică moderarea înscrierii actualizate pe 20 decembrie,reper-2026-12-20.md,Stare înscriere
+12,Comunități RO,Prezintă selecția cu clic dreapta într-o comunitate permisă,România,Răspunsuri
+13,TikTok,Publică demo vertical cu subtitlurile încorporate,TikTok,Vizionări complete
+14,Analiză,Compară cu primele șapte zile,raport.html,Instalări per vizită
+15,Product Hunt,Reverifică în ciorna salvată funcțiile disponibile în fiecare magazin,edge-launch-en.md,Stare
+16,Product Hunt,Verifică data lansării cu autorul înainte de publicare,edge-launch-en.md,Decizie
+17,Suport,Gruparea întrebărilor recurente,FAQ,Teme recurente
+18,Site,Verifică interogările legate de notițe offline,offline-notepad,Accesări organice
+19,YouTube,Identifică momentul în care spectatorii părăsesc demonstrația,YouTube Studio,Retenție
+20,GitHub,Verifică vizualizările ghidului cu șabloane,note-templates.md,Vizitatori unici
+21,Analiză,Înregistrează plățile confirmate separat de restaurări,raport.html,Achiziții Pro
+22,LinkedIn,Răspunde la întrebări cu ghidul despre copie JSON,backup,Accesări
+23,Magazine,Verifică recenziile în toate limbile,listings,Probleme noi
+24,Site,Inspectează ghidul despre panou,side-panel,Indexare
+25,Comunități,Ajută într-o discuție existentă despre notițe de cercetare,research,Comentarii utile
+26,Directoare,Verifică starea înscrierilor fără duplicate,Directories,Linkuri active
+27,YouTube,Compară retenția pe cele cinci scene,quick-notes-shorts.mp4,Abandon pe scenă
+28,Analiză,Compară săptămânile complete pe magazin,raport.html,Instalări nete
+29,Produs,Ordonează cele mai frecvente probleme după impact,Feedback,Probleme prioritare
+30,Planificare,Alege canalul următor după rezultate și repetă testul dacă e neconcludent,raport.html,Decizie documentată

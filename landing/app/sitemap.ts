@@ -1,15 +1,10 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
 
-/**
- * The site is a single page; #features, #screenshots and #privacy are anchors on
- * it, not separate URLs, so listing them would just repeat the same address.
- *
- * lastModified is evaluated at build time, which means it advances on every
- * deploy — an honest signal, since a deploy is when the content actually changes.
- */
+import { guides } from "@/lib/guides";
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
+    ...guides.map(g=>({url:SITE_URL+"/guides/"+g.slug,priority:0.8})),
     {
       url: SITE_URL,
       lastModified: new Date(),

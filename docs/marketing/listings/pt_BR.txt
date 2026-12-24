@@ -1,0 +1,13 @@
+Quick Notes – Bloco de notas offline e recortes da web
+
+Salve o texto com a fonte, escreva offline e organize tarefas no painel lateral. Sem conta.
+
+Selecione uma frase, clique com o botão direito e escolha “Salvar no Quick Notes”. Adicione uma tarefa na caixa de entrada. Ative o contexto da página para guardar o link original.
+
+Leia com o painel aberto, fixe notas, crie lembretes e recupere até 20 versões anteriores por nota. Exporte em JSON, Markdown ou texto.
+
+10 notas ativas grátis. Experimente o Pro por 7 dias de uso. Um pagamento único de US$ 2,99 libera notas ilimitadas, pesquisa, pastas, PIN e backups locais.
+
+As notas ficam no perfil do navegador sem sincronização na nuvem. Exporte um backup JSON antes de desinstalar.
+
+quicknotes.extension@gmail.com

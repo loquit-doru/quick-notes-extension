@@ -1,0 +1,13 @@
+Quick Notes – Offline-Notizbuch und Web Clipper
+
+Ausgewählten Text mit Quelle speichern, offline schreiben und Aufgaben in der Seitenleiste verwalten. Ohne Konto.
+
+Markiere einen Satz auf einer Webseite. Wähle per Rechtsklick „In Quick Notes speichern“. Ergänze im Eingang eine Aufgabe. Mit aktiviertem Seitenkontext bleibt der Link zur Quelle erhalten.
+
+Lass die Seitenleiste beim Lesen offen. Hefte Notizen an, setze Erinnerungen und stelle bis zu 20 frühere Versionen pro Notiz wieder her. Export als JSON, Markdown oder Text.
+
+10 aktive Notizen kostenlos. Teste Pro an 7 Nutzungstagen. Einmalig 2,99 US-Dollar für unbegrenzte Notizen, Suche, Ordner, PIN und lokale Sicherungen.
+
+Notizen bleiben im Browserprofil ohne Cloud-Synchronisierung. Erstelle vor der Deinstallation eine JSON-Sicherung.
+
+quicknotes.extension@gmail.com

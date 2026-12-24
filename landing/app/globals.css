@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  --font-inter: "Segoe UI", system-ui;
   --background: #070b18;
   --foreground: #e2e8f0;
 }

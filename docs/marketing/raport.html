@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ro"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quick Notes · Raport de lansare</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f7fc;color:#172444;font:16px/1.5 system-ui;margin:5% auto;padding:0 3%;max-width:1320px}h1{font-size:clamp(28px,4vw,48px);line-height:1.05;letter-spacing:-.05em}p{max-width:78ch}section{overflow:auto;background:white;border-radius:16px;padding:12px;margin:26px 0}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:10px 6px;text-align:right;border-bottom:1px solid #e8ebf3}th{color:#444b72}td:first-child,th:first-child{text-align:left;white-space:nowrap}input{width:82px;padding:8px 4px;border:1px solid #c8cde0;border-radius:6px;color:inherit;text-align:right}input:invalid{border-color:red}button{border:none;background:#5946d1;color:white;font:inherit;font-weight:600;padding:11px 22px;border-radius:12px;cursor:pointer}select{font:inherit;margin-left:10px;padding:6px;border-radius:6px}output{color:#4733ba;font-weight:700}#message{font-size:14px;color:#565c7d}
+</style>
+<body><strong>QUICK NOTES / 1.8.1</strong>
+<h1>Rezultatele lansării</h1>
+<p>Completează date agregate pentru intervale de câte 7 zile. Lasă necompletate câmpurile fără sursă. Zero înseamnă o valoare măsurată. Păstrează separat cererile de instalare și instalările confirmate.</p>
+<label>Magazin<select id="store"><option>Chrome</option><option>Edge</option></select></label>
+<section><table><thead><tr><th>Perioadă</th><th>Vizite</th><th>Cereri</th><th>Instalări</th><th>Dezinstalări</th><th>Activi verificați</th><th>Achiziții Pro</th><th>Instalări nete</th><th>Instalări / vizite</th></tr></thead><tbody></tbody></table></section>
+<button id="download">Exportă ambele magazine în CSV</button>
+<p id="message" role="status"></p>
+<p>Instalări nete = instalări − dezinstalări. Raportul instalări/vizite este orientativ. Folosește numai vizite la pagina produsului din aceeași perioadă. „Users” din Chrome nu indică utilizarea activă. Nu atribui o plată unui magazin dacă sursa nu este cunoscută.</p>
+<script>
+const store=document.querySelector('#store'), body=document.querySelector('tbody'), statusText=document.querySelector('#message');
+const periods=['Referință','Zilele 1–7','Zilele 8–14','Zilele 15–21','Zilele 22–28'];
+const empty=()=>periods.map(()=>Array(6).fill(''));
+const data={Chrome:empty(),Edge:empty()};
+const key='qn-report-181';
+try{
+ const saved=JSON.parse(localStorage.getItem(key));
+ for(const name of Object.keys(data)) data[name].forEach((row,i)=>row.forEach((v,j)=>{
+   const n=saved?.[name]?.[i]?.[j];
+   if(typeof n==='string' && /^\d{1,10}$/.test(n)) row[j]=n;
+ }));
+}catch{}
+function results([visits,,installs,removed]){
+ return [installs!=='' && removed!==''?Number(installs)-Number(removed):'',Number(visits)>0 && installs!==''?(100*Number(installs)/Number(visits)).toFixed(2)+'%':''];
+}
+function render(){
+ body.replaceChildren();
+ data[store.value].forEach((row,i)=>{
+  const tr=body.insertRow();
+  tr.insertCell().textContent=periods[i];
+  const fields=row.map((value,j)=>{
+    const el=document.createElement('input');
+    el.type='number';el.min='0';el.max='9999999999';el.step='1';el.value=value;
+    el.setAttribute('aria-label',periods[i]+' '+document.querySelectorAll('th')[j+1].textContent);
+    tr.insertCell().append(el);
+    return el;
+  });
+  const outputs=[tr.insertCell(),tr.insertCell()];
+  function update(){
+    fields.forEach((el,j)=>row[j]=el.validity.valid && el.value!==''?String(el.valueAsNumber):'');
+    results(row).forEach((n,j)=>outputs[j].textContent=n===''?'—':n);
+    try{localStorage.setItem(key,JSON.stringify(data));statusText.textContent='Date păstrate local în acest browser. Exportă CSV pentru a păstra o copie.'}
+    catch{statusText.textContent='Stocarea locală este indisponibilă. Exportă CSV înainte de închidere.'}
+  }
+  fields.forEach(el=>el.oninput=update);
+  update();
+ });
+}
+store.onchange=render;
+render();
+document.querySelector('#download').onclick=()=>{
+ const rows=[['Magazin',...Array.from(document.querySelectorAll('th'),th=>th.textContent)]];
+ for(const [name,series] of Object.entries(data)) series.forEach((row,i)=>rows.push([name,periods[i],...row,...results(row)]));
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+ a.download='quick-notes-raport.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+</script></body></html>
