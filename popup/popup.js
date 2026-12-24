@@ -549,6 +549,27 @@ function setupRateSetting() {
   });
 }
 
+/**
+ * Fade the bottom of the scroll area only while there is more to scroll to.
+ *
+ * A static fade would dim the last note when the list already ends there, which
+ * looks like a bug of its own. ResizeObserver covers the content changing under
+ * us - filtering, a new capture arriving - without touching every render path.
+ */
+function setupScrollFade() {
+  const main = document.querySelector('.main');
+  if (!main) return;
+  const update = () => {
+    const more = main.scrollHeight - main.scrollTop - main.clientHeight > 1;
+    main.classList.toggle('has-more', more);
+  };
+  main.addEventListener('scroll', update, { passive: true });
+  const observer = new ResizeObserver(update);
+  observer.observe(main);
+  for (const view of main.children) observer.observe(view);
+  update();
+}
+
 function setupTabBar() {
   if (!elements.tabBar) return;
   elements.tabBar.addEventListener('click', (e) => {
@@ -727,6 +748,7 @@ async function initializeApp() {
   setupProModalHandlers();
   setupEventListeners();
   setupTabBar();
+  setupScrollFade();
   setupRateSetting();
   setupBackupListeners();
   setupToolbar();

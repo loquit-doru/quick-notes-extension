@@ -202,6 +202,13 @@ button:focus-visible, select:focus-visible, a:focus-visible {
   scrollbar-width: thin;
 }
 
+/* The list used to clip dead against the tab bar, which reads as a rendering
+   fault rather than as "there is more below". Only shown while something
+   actually is below, so the last row is never dimmed for nothing. */
+.main.has-more {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+}
+
 .view {
   padding: var(--spacing-sm) var(--spacing-lg) var(--spacing-md);
 }
@@ -217,6 +224,17 @@ button:focus-visible, select:focus-visible, a:focus-visible {
 }
 .note-card:last-child { border-bottom-color: transparent; }
 .note-card:hover, .note-card:focus-within { background: var(--bg-hover); border-radius: 8px; }
+
+/* A pin glyph beside the title was the only thing marking these, so finding a
+   pinned note meant reading every row - which is the work pinning exists to
+   skip. Inset shadow rather than a border: a border would shift the text. */
+.note-card.pinned {
+  background: var(--bg-secondary);
+  box-shadow: inset 2px 0 0 var(--speed-color);
+}
+.note-card.pinned:hover, .note-card.pinned:focus-within { background: var(--bg-hover); }
+/* Close the group so the eye can see where the ordinary list starts. */
+.note-card.pinned + .note-card:not(.pinned) { margin-top: 8px; border-top: 1px solid var(--border-color); }
 .note-card-header, .note-card .note-card-title, .note-card-actions, .quick-actions, .card-details,
 .note-card-context, .card-reminder, .card-details .task-count { display: flex; align-items: center; }
 .note-card .note-card-title {
