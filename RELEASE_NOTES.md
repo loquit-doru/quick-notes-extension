@@ -7,21 +7,21 @@ Copy the matching block into **Developer Dashboard → Quick Notes → Package �
 ## v1.8.2 — paste into dashboard (English)
 
 ```
-• Search now matches what your notes show, not how they are stored — clipped code is findable again
+• Search ranks results — a note titled "Invoice" now comes before one that mentions it in passing
+• Opens about twice as fast with a large collection
 • Pinned notes stand out in the list, and the list shows when there is more below
 • Every message is translated in German, Spanish, French, Italian, Portuguese and Romanian
-• Restoring an auto-backup asks for a second click instead of a browser dialog
-• Fixed: the licence restore screen showed Romanian text to everyone
+• Fixed: hidden formatting matched searches, and the licence screen showed Romanian to everyone
 ```
 
 ## v1.8.2 — Romanian (pentru suport / notele tale)
 
 ```
-• Căutarea se uită la ce arată notițele, nu la cum sunt stocate — fragmentele de cod se găsesc din nou
+• Căutarea ordonează după relevanță — notița numită „Factură” iese înaintea celei care o pomenește în treacăt
+• Se deschide cam de două ori mai repede când ai multe notițe
 • Notițele fixate se disting în listă, iar lista arată când mai e conținut dedesubt
 • Toate mesajele sunt traduse în germană, spaniolă, franceză, italiană, portugheză și română
-• Restaurarea unei copii automate cere un al doilea clic, nu un dialog de browser
-• Corecții: ecranul de restaurare a licenței arăta text în română tuturor
+• Corecții: formatarea invizibilă se potrivea la căutare, iar ecranul licenței arăta română tuturor
 ```
 
 
