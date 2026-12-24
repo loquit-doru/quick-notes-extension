@@ -216,6 +216,11 @@ button:focus-visible, select:focus-visible, a:focus-visible {
 /* Notes list */
 #listView { padding: 0 10px 6px; }
 .note-card {
+  /* The list renders every note at once, so layout and paint cost grew with
+     the collection. This lets the browser skip both for cards that are not
+     on screen; the intrinsic size keeps the scrollbar honest meanwhile. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 88px;
   position: relative;
   padding: 8px 7px;
   border-bottom: 1px solid var(--border-subtle);
@@ -1965,6 +1970,11 @@ input:focus-visible {
 }
 
 .note-card-menu.above { top: auto; bottom: calc(100% - 6px); }
+/* content-visibility implies paint containment, which clips whatever leaves
+   the card's box - and this menu does. closeAllNoteMenus() removes the
+   element rather than hiding it, so :has() means exactly "menu open". */
+.note-card:has(.note-card-menu) { content-visibility: visible; }
+
 .note-card-menu {
   position: absolute;
   right: 8px;
