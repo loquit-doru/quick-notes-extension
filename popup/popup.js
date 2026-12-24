@@ -1145,7 +1145,7 @@ async function handleCardClick(event) {
     }
     return true;
   });
-  if (!changed) return showToast('This note is open in another Quick Notes window.');
+  if (!changed) return showToast(t('This note is open in another Quick Notes window.'));
   backup.scheduleAutoBackup(isPro);
   await loadNotes();
   if (trash) {
@@ -1219,10 +1219,10 @@ async function handleNoteReviewAction(action, noteId) {
     showToast(t('Done'));
   } else if (action === 'archive') {
     await db.updateNote(noteId, { reviewStatus: REVIEW_STATUS.ARCHIVED });
-    showToast('Note archived');
+    showToast(t('Note archived'));
   } else if (action === 'restore') {
     await db.updateNote(noteId, { reviewStatus: REVIEW_STATUS.REVIEWED });
-    showToast('Note restored');
+    showToast(t('Note restored'));
     await loadNotes();
     if (listViewFilter === 'archived') {
       applyPrimaryListFilter('all');
@@ -1256,7 +1256,7 @@ async function copyNoteToClipboard(noteId) {
 
   try {
     await navigator.clipboard.writeText(clipboardText);
-    showToast('Copied!');
+    showToast(t('Copied!'));
   } catch (err) {
     console.error('Copy failed:', err);
   }
@@ -1299,7 +1299,7 @@ async function createNewNote() {
   const limits = getCurrentLimits();
   const activeCount = allNotesCache.filter(isBrowsableNote).length;
   if (!isPro && !trialInfo.isTrialActive && activeCount >= limits.maxNotes) {
-    showLimitWarning('Free limit: ' + limits.maxNotes + ' notes');
+    showLimitWarning(t('Free limit: {x} notes', limits.maxNotes));
     return;
   }
   
@@ -1317,13 +1317,13 @@ async function createNewNote() {
     currentNote = await db.createNote('', 'Untitled', folderId, { context: currentContext, limit: limits.maxNotes });
   } catch (error) {
     if (error.message === 'Free note limit reached') return showLimitWarning(error.message);
-    showToast('Cannot create a note. Check available storage.');
+    showToast(t('Cannot create a note. Check available storage.'));
     return;
   }
   if (!(await claimEditor(currentNote.id))) {
     currentNote = null;
     await loadNotes();
-    return showToast('Open the new note from the list.');
+    return showToast(t('Open the new note from the list.'));
   }
   trackFunnelEvent('note_created', { source: isFirstRun ? 'onboarding' : 'manual' });
 
@@ -1339,12 +1339,12 @@ async function createNewNote() {
   }
 
   if (isFirstRun) {
-    showToast('Step 1/3: Write one useful note, then press Ctrl+Enter.');
+    showToast(t('Step 1/3: Write one useful note, then press Ctrl+Enter.'));
   }
 }
 
 async function openNote(id) {
-  if (!(await claimEditor(id))) return showToast('This note is open in another Quick Notes window.');
+  if (!(await claimEditor(id))) return showToast(t('This note is open in another Quick Notes window.'));
   const draft = (await db.getEditorDrafts()).find(item => item.id === id);
   currentNote = draft ? await saveEditorDraft(draft) : await db.getNote(id);
   if (!currentNote) return releaseEditor();
@@ -1432,7 +1432,7 @@ async function recoverEditorDrafts() {
       await withIdleNote(draft.id, () => saveEditorDraft(draft));
     } catch (err) {
       console.error('Draft recovery failed:', err);
-      showToast('Could not restore a pending edit. Reopen Quick Notes to retry.');
+      showToast(t('Could not restore a pending edit. Reopen Quick Notes to retry.'));
     }
   }
 }
@@ -1441,7 +1441,7 @@ async function recordFirstSave({ title, content }) {
   if (!onboardingState.firstNoteSaved && hasMeaningfulNoteContent(title, content)) {
     await saveOnboardingState({ firstNoteSaved: true });
     await trackFunnelEventOnce('first_note', 'first_note', { source: isFirstRun ? 'onboarding' : 'editor' });
-    showToast('Step 2/3: Add a reminder with the bell icon so this note becomes actionable.');
+    showToast(t('Step 2/3: Add a reminder with the bell icon so this note becomes actionable.'));
   }
 }
 
@@ -1523,7 +1523,7 @@ async function commitPendingDraft(pending) {
     if (pendingDraft === pending) {
       pending.saving = null;
       resetSaveStatus();
-      showToast('Could not save your note. Please try again.');
+      showToast(t('Could not save your note. Please try again.'));
     }
     return false;
   }
@@ -1614,14 +1614,14 @@ async function deleteNote() {
 }
 
 function showTrashUndo(id, reopen = false) {
-  showToast('Moved to trash', {
+  showToast(t('Moved to trash'), {
     duration: 3500,
     undoFn: async () => {
       await db.restoreFromTrash(id);
       backup.scheduleAutoBackup(isPro);
       await loadNotes();
       await updateTrashButton();
-      showToast('Note restored');
+      showToast(t('Note restored'));
       if (reopen && !currentNote) openNote(id);
     }
   });
@@ -1691,7 +1691,7 @@ async function renderTrashList() {
           await db.deleteFromTrash(btn.dataset.id);
           await renderTrashList();
           await updateTrashButton();
-          showToast('Permanently deleted');
+          showToast(t('Permanently deleted'));
         });
       });
     });
@@ -1701,7 +1701,7 @@ async function renderTrashList() {
 async function restoreNote(id) {
   const note = await db.restoreFromTrash(id);
   if (note) {
-    showToast('✅ Note restored!');
+    showToast('✅ ' + t('Note restored'));
     await loadNotes();
     await renderTrashList();
     await updateTrashButton();
@@ -1715,7 +1715,7 @@ async function emptyTrash() {
     await db.emptyTrash();
     await renderTrashList();
     await updateTrashButton();
-    showToast('Trash emptied');
+    showToast(t('Trash emptied'));
   });
 }
 
@@ -1737,7 +1737,7 @@ async function searchNotes(query) {
   const limits = getCurrentLimits();
   if (!isPro && !trialInfo.isTrialActive && !limits.canSearch) {
     elements.searchInput.value = '';
-    showLimitWarning('Search requires Pro — upgrade to find notes instantly');
+    showLimitWarning(t('Search requires Pro — upgrade to find notes instantly'));
     return;
   }
 
@@ -1835,7 +1835,7 @@ async function openHistory() {
     if (!restored) throw new Error('Note no longer exists');
     currentNote = restored;
     openEditor();
-    showToast('Version restored');
+    showToast(t('Version restored'));
   }, modalA11y);
 }
 
@@ -2242,7 +2242,7 @@ async function updateBackupUI() {
     } else if (!meta) {
       statusEl.textContent = t('Not yet saved');
     } else if (meta.tooLarge) {
-      statusEl.textContent = 'Too large — use Download backup';
+      statusEl.textContent = t('Too large — use Download backup');
     } else {
       statusEl.textContent = `${meta.noteCount} notes · ${backup.formatBackupTime(meta.savedAt)}`;
     }
@@ -2260,7 +2260,7 @@ async function handleRestoreLocalBackup() {
   const result = await backup.restoreFromLocalBackup(sanitizeHtml);
   if (result.success) {
     await trackFunnelEvent('backup_restored_local', { source: 'auto_backup' });
-    showToast(`Restored ${result.count} notes from auto-backup`);
+    showToast(t('Restored {x} notes from auto-backup', result.count));
     await loadNotes();
     await loadFolders();
     await updateBackupUI();
@@ -2277,7 +2277,7 @@ async function maybeOfferLocalBackupRestore() {
 
   const restoreBtn = document.getElementById('restoreLocalBackupBtn');
   if (restoreBtn) restoreBtn.style.display = '';
-  showToast('No notes found — restore auto-backup in Settings if you reinstalled');
+  showToast(t('No notes found — restore auto-backup in Settings if you reinstalled'));
 }
 
 async function onProUnlocked(message) {
@@ -2291,7 +2291,7 @@ async function onProUnlocked(message) {
   await updateBackupUI();
   await updateBackupSafetyBanner();
   showToast(message);
-  showToast('Tip: export a JSON backup before uninstalling — notes are not stored in the cloud');
+  showToast(t('Tip: export a JSON backup before uninstalling — notes are not stored in the cloud'));
 }
 
 // ============================================
@@ -2311,7 +2311,7 @@ async function exportNotes(format) {
   a.click();
 
   URL.revokeObjectURL(url);
-  showToast('Exported!');
+  showToast(t('Exported!'));
   await trackFunnelEvent('notes_exported', { format });
   if (format === 'json') {
     await markManualBackupCreated('export_json');
@@ -2338,7 +2338,7 @@ async function downloadFullBackup() {
   a.download = `quick-notes-backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
-  showToast('Backup downloaded — keep this file safe!');
+  showToast(t('Backup downloaded — keep this file safe!'));
   await markManualBackupCreated('full_backup');
   if (isPro) backup.scheduleAutoBackup(true);
   await updateBackupSafetyBanner();
@@ -2373,14 +2373,14 @@ async function importNotes(file) {
         }
       }
       count = await db.importNotes(JSON.stringify(sanitized));
-      showToast(`Imported ${count} notes!`);
+      showToast(t('Imported {x} notes!', count));
       await trackFunnelEvent('backup_restored_import', { source: 'json_import', count });
       await loadNotes();
       backup.scheduleAutoBackup(isPro);
       await updateBackupUI();
       await updateBackupSafetyBanner();
     } catch (err) {
-      showToast('Import failed: invalid JSON file');
+      showToast(t('Import failed: invalid JSON file'));
     }
   };
   reader.readAsText(file);
@@ -2783,11 +2783,10 @@ async function handleRestoreExtensionPay(btn) {
   const email = emailInput?.value.trim();
 
   btn.disabled = true;
-  btn.textContent = 'Opening ExtensionPay…';
+  btn.textContent = t('Opening ExtensionPay…');
 
   if (statusEl) {
-    statusEl.textContent =
-      'Sign in with the email from your Stripe receipt. Or use "Restore with Stripe email" below. / Sau restaurează cu emailul Stripe mai jos.';
+    statusEl.textContent = t('Sign in with the email from your Stripe receipt.');
     statusEl.className = 'restore-note';
   }
 
@@ -2801,7 +2800,7 @@ async function handleRestoreExtensionPay(btn) {
       btn.textContent = '✓ Restored!';
       btn.classList.add('success');
       if (statusEl) {
-        statusEl.textContent = 'Pro restored via ExtensionPay!';
+        statusEl.textContent = t('Pro restored via {x}!', 'ExtensionPay');
         statusEl.className = 'restore-note success';
       }
       await finishProRestore({
@@ -2814,14 +2813,14 @@ async function handleRestoreExtensionPay(btn) {
     btn.textContent = t('Restore with ExtensionPay');
     btn.disabled = false;
     if (statusEl) {
-      statusEl.textContent = (result.error || 'Could not restore card purchase') + cardRestoreHelpSuffix();
+      statusEl.textContent = (result.error || t('Could not restore card purchase')) + cardRestoreHelpSuffix();
       statusEl.className = 'restore-note error';
     }
   } catch (e) {
     btn.textContent = t('Restore with ExtensionPay');
     btn.disabled = false;
     if (statusEl) {
-      statusEl.textContent = 'Error connecting to ExtensionPay.' + cardRestoreHelpSuffix();
+      statusEl.textContent = t('Error connecting to ExtensionPay.') + cardRestoreHelpSuffix();
       statusEl.className = 'restore-note error';
     }
   }
@@ -2833,10 +2832,10 @@ async function handleRestoreLicense(restoreBtn) {
   const email = emailInput?.value.trim();
   const defaultBtnLabel = t('Restore purchase');
   restoreBtn.disabled = true;
-  restoreBtn.textContent = 'Checking...';
+  restoreBtn.textContent = t('Checking...');
 
   if (statusEl) {
-    statusEl.textContent = 'Verificăm licența pe emailul Stripe… / Checking Stripe email restore…';
+    statusEl.textContent = t('Checking your Stripe email…');
     statusEl.className = 'restore-note';
   }
 
@@ -2859,13 +2858,13 @@ async function handleRestoreLicense(restoreBtn) {
       if (statusEl) {
         const deviceInfo =
           result.devicesUsed != null
-            ? ` (${result.devicesUsed}/${result.maxDevices} devices)`
+            ? ' (' + t('{x} devices', `${result.devicesUsed}/${result.maxDevices}`) + ')'
             : '';
-        statusEl.textContent = `Pro restored via ${via}!${deviceInfo}`;
+        statusEl.textContent = t('Pro restored via {x}!', via) + deviceInfo;
         statusEl.className = 'restore-note success';
       }
       await finishProRestore({
-        message: `Pro restored via ${via}!`,
+        message: t('Pro restored via {x}!', via),
         email: result.email || email,
       });
       return;
@@ -2892,7 +2891,7 @@ async function handleRestoreLicense(restoreBtn) {
     restoreBtn.textContent = defaultBtnLabel;
     restoreBtn.disabled = false;
     if (statusEl) {
-      statusEl.textContent = 'Error checking license.' + cardRestoreHelpSuffix();
+      statusEl.textContent = t('Error checking license.') + cardRestoreHelpSuffix();
       statusEl.className = 'restore-note error';
     }
   }
@@ -3089,7 +3088,7 @@ function handleListFilterOverflowAction(action) {
 
 async function filterByFolder(folderId) {
   if (!canUseFolders() && folderId !== 'all') {
-    showLimitWarning('Folders require Pro');
+    showLimitWarning(t('Folders require Pro'));
     return;
   }
   applyPrimaryListFilter(folderId);
@@ -3097,7 +3096,7 @@ async function filterByFolder(folderId) {
 
 function openFoldersModal() {
   if (!canUseFolders()) {
-    showLimitWarning('Folders require Pro');
+    showLimitWarning(t('Folders require Pro'));
     return;
   }
   if (elements.foldersModal) {
@@ -3138,7 +3137,7 @@ async function renameFolderById(folderId) {
     await db.renameFolder(folderId, newName.trim());
     await loadFolders();
     renderFoldersList();
-    showToast('Folder renamed');
+    showToast(t('Folder renamed'));
   } catch (err) {
     showToast(err.message || 'Could not rename folder');
   }
@@ -3146,7 +3145,7 @@ async function renameFolderById(folderId) {
 
 async function addFolder() {
   if (!canUseFolders()) {
-    showLimitWarning('Folders require Pro');
+    showLimitWarning(t('Folders require Pro'));
     return;
   }
   const name = elements.newFolderInput?.value?.trim();
@@ -3235,7 +3234,7 @@ async function handlePinKey(key) {
       await savePinHash(enteredPin);
       isSettingPin = false;
       hideLockScreen();
-      showToast('PIN set successfully!');
+      showToast(t('PIN set successfully!'));
       updatePinToggleState();
     } else {
       // Verifying PIN
@@ -3254,7 +3253,7 @@ async function handlePinKey(key) {
 function showPinSetupHint() {
   // Tip: tap lock icon 5 times to recover PIN
   setTimeout(() => {
-    showToast('Tip: tap the lock 5x to reset PIN if forgotten');
+    showToast(t('Tip: tap the lock 5x to reset PIN if forgotten'));
   }, 300);
 }
 
@@ -3342,7 +3341,7 @@ async function resetPin() {
   closeResetPinModal();
   hideLockScreen();
   updatePinToggleState();
-  showToast('PIN removed successfully');
+  showToast(t('PIN removed successfully'));
 }
 
 // ============================================
@@ -3485,7 +3484,7 @@ function setupFoldersAndPinListeners() {
     elements.noteFolderSelect.addEventListener('change', async (e) => {
       if (!canUseFolders()) {
         e.target.value = currentNote?.folderId || '';
-        showLimitWarning('Folders require Pro');
+        showLimitWarning(t('Folders require Pro'));
         return;
       }
       if (currentNote) {
@@ -3502,14 +3501,14 @@ function setupFoldersAndPinListeners() {
         // PIN Lock is PRO-only feature
         if (!isPro && !trialInfo.isTrialActive) {
           e.target.checked = false;
-          showLimitWarning('PIN Lock is a PRO feature.');
+          showLimitWarning(t('PIN Lock is a PRO feature.'));
           return;
         }
         startSetPin();
       } else {
         await chrome.storage.local.remove(['pinHash']);
         updatePinToggleState();
-        showToast('PIN disabled');
+        showToast(t('PIN disabled'));
       }
     });
   }
@@ -3557,14 +3556,14 @@ async function setReminder() {
   
   const dateTimeValue = elements.reminderDateTime?.value;
   if (!dateTimeValue) {
-    showToast('Please select a date and time');
+    showToast(t('Please select a date and time'));
     return;
   }
   
   const reminderTime = new Date(dateTimeValue).getTime();
   
   if (reminderTime <= Date.now()) {
-    showToast('Please select a future time');
+    showToast(t('Please select a future time'));
     return;
   }
   
@@ -3591,11 +3590,11 @@ async function setReminder() {
     const reminderDate = new Date(reminderTime);
     const timeStr = reminderDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const dateStr = reminderDate.toLocaleDateString([], { month: 'short', day: 'numeric' });
-    showToast(`Reminder set for ${dateStr} at ${timeStr}`);
+    showToast(t('Reminder set for {x}', `${dateStr}, ${timeStr}`));
 
     if (!onboardingState.reminderCreated) {
       await saveOnboardingState({ reminderCreated: true });
-      showToast('Step 3/3: Open Settings and download a JSON backup before uninstalling.');
+      showToast(t('Step 3/3: Open Settings and download a JSON backup before uninstalling.'));
       await trackFunnelEvent('onboarding_backup_nudge_shown', { source: 'reminder' });
     }
   }
@@ -3615,7 +3614,7 @@ async function removeReminder() {
   currentNote.reminder = null;
   
   updateReminderBar();
-  showToast('Reminder removed');
+  showToast(t('Reminder removed'));
 }
 
 function updateReminderBar() {
