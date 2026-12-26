@@ -1,3 +1,4 @@
+import { languageOf, t } from '../shared/language.js';
 import { saveSelection, selectionMenu } from '../shared/capture.js';
 import { queueBackup } from './backups.js';
 
@@ -25,12 +26,14 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   try {
     await saveSelection(info, tab);
   } catch (error) {
+    const { uiLanguage } = await chrome.storage.local.get(['uiLanguage']);
+    const lang = languageOf(uiLanguage);
     await chrome.notifications.create('capture-error', {
       type: 'basic', iconUrl: chrome.runtime.getURL('icons/qn-128.png'),
-      title: 'Quick Notes could not save the selection',
+      title: t('Quick Notes could not save the selection', '', lang),
       message: error.message === 'Free note limit reached'
-        ? 'Free limit of 10 notes reached. Archive a note or upgrade to Pro.'
-        : 'Open Quick Notes and try saving the selection again.'
+        ? t('Free limit of 10 notes reached. Archive a note or upgrade to Pro.', '', lang)
+        : t('Open Quick Notes and try saving the selection again.', '', lang)
     });
     return;
   }

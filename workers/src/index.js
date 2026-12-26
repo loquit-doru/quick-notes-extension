@@ -27,10 +27,18 @@ import {
 const QUICK_NOTES_PRICE_CENTS = 299;
 const STRIPE_RATE_LIMIT = 10;
 const STRIPE_RATE_WINDOW_SEC = 3600;
+const STRIPE_IP_RATE_LIMIT = 30;
+const STRIPE_IP_RATE_WINDOW_SEC = 3600;
 const ADMIN_RATE_LIMIT = 20;
 const ADMIN_RATE_WINDOW_SEC = 60;
 const WEBHOOK_EVENT_TTL_SEC = 60 * 60 * 24 * 14;
 const STRIPE_SIGNATURE_TOLERANCE_SEC = 300;
+const PAID_WEBHOOK_EVENTS = new Set([
+  'checkout.session.completed',
+  'checkout.session.async_payment_succeeded',
+  'payment_intent.succeeded',
+  'charge.succeeded',
+]);
 
 class RequestError extends Error {
   constructor(status, message) {
@@ -105,21 +113,16 @@ export default {
         return json(await handleCheck(url.searchParams.get('id'), env), 200, cors.headers);
       }
       if (request.method === 'POST' && path === '/activate-stripe') {
-        return json(
-          await handleActivateStripe(await readJsonBody(request), env, { countRateLimit: true }),
-          200,
-          cors.headers
-        );
+        const result = await handleActivateStripe(await readJsonBody(request), request, env);
+        return json(result, result.code === 'rate_limited' ? 429 : 200, cors.headers);
       }
       if (request.method === 'POST' && path === '/register-stripe-license') {
-        return json(
-          await handleActivateStripe(await readJsonBody(request), env, { countRateLimit: false }),
-          200,
-          cors.headers
-        );
+        const result = await handleActivateStripe(await readJsonBody(request), request, env);
+        return json(result, result.code === 'rate_limited' ? 429 : 200, cors.headers);
       }
       if (request.method === 'POST' && path === '/webhook/stripe') {
-        return json(await handleStripeWebhook(request, env), 200, cors.headers);
+        const { status, body } = await handleStripeWebhook(request, env);
+        return json(body, status, cors.headers);
       }
       if (request.method === 'POST' && path === '/admin/clear-rate-limit') {
         return json(
@@ -214,23 +217,28 @@ function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-async function checkAdminRateLimit(request, env, action) {
+async function checkIpRateLimit(request, env, scope, action, limit, windowSec) {
   const ipHeader = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'unknown';
   const ip = ipHeader.split(',')[0].trim();
-  const key = `rate:admin:${action}:${ip}`;
+  const key = `rate:${scope}:${action}:${ip}`;
   const raw = await env.LICENSES.get(key);
   const current = Number(raw || '0');
-  if (current >= ADMIN_RATE_LIMIT) {
+  if (current >= limit) {
     return {
       success: false,
-      error: `Admin rate limit exceeded. Try again in about ${ADMIN_RATE_WINDOW_SEC} seconds.`,
+      code: 'rate_limited',
+      error: `Too many requests. Try again in about ${windowSec} seconds.`,
     };
   }
-  await env.LICENSES.put(key, String(current + 1), { expirationTtl: ADMIN_RATE_WINDOW_SEC });
+  await env.LICENSES.put(key, String(current + 1), { expirationTtl: windowSec });
   return null;
 }
 
-async function handleActivateStripe(body, env, { countRateLimit = true } = {}) {
+function checkAdminRateLimit(request, env, action) {
+  return checkIpRateLimit(request, env, 'admin', action, ADMIN_RATE_LIMIT, ADMIN_RATE_WINDOW_SEC);
+}
+
+async function handleActivateStripe(body, request, env) {
   const extensionId = body?.extensionId;
   const email = normalizeEmail(body?.email);
   if (!extensionId || !email) {
@@ -240,12 +248,26 @@ async function handleActivateStripe(body, env, { countRateLimit = true } = {}) {
   const allowlist = parseAllowlist(env);
   const allowlistBypass = allowlist.includes(email);
 
-  if (countRateLimit && !allowlistBypass && (await isStripeRateLimited(env, email))) {
-    return {
-      success: false,
-      code: 'rate_limited',
-      error: 'Too many restore attempts for this email. Try again in about an hour.',
-    };
+  if (!allowlistBypass) {
+    const ipLimited = await checkIpRateLimit(
+      request,
+      env,
+      'stripe-ip',
+      'restore',
+      STRIPE_IP_RATE_LIMIT,
+      STRIPE_IP_RATE_WINDOW_SEC
+    );
+    if (ipLimited) return { ...ipLimited, error: 'Too many restore attempts from this network. Try again in about an hour.' };
+
+    if (await isStripeRateLimited(env, email)) {
+      return {
+        success: false,
+        code: 'rate_limited',
+        error: 'Too many restore attempts for this email. Try again in about an hour.',
+      };
+    }
+    // Count failed lookups too so attackers cannot spam Stripe search or enumerate buyers.
+    await incrementStripeRateLimit(env, email);
   }
 
   const allowed = await isStripeEmailAllowed(email, env, extensionId);
@@ -262,9 +284,6 @@ async function handleActivateStripe(body, env, { countRateLimit = true } = {}) {
   if (result.success) {
     await recordStripeLicenseByEmail(env, email, extensionId);
   }
-  if (countRateLimit && result.success) {
-    await incrementStripeRateLimit(env, email);
-  }
   return result;
 }
 
@@ -272,45 +291,52 @@ async function handleStripeWebhook(request, env) {
   const secret = String(env.STRIPE_WEBHOOK_SECRET || '').trim();
   if (!secret) {
     return {
-      received: false,
-      processed: false,
-      error: 'Webhook secret not configured',
+      status: 500,
+      body: {
+        received: false,
+        processed: false,
+        error: 'Webhook secret not configured',
+      },
     };
   }
   const payload = await request.text();
   const signature = request.headers.get('Stripe-Signature') || '';
   const validSignature = await verifyStripeWebhookSignature(payload, signature, secret);
   if (!validSignature) {
-    return { received: true, processed: false, error: 'Invalid Stripe signature' };
+    return { status: 400, body: { received: true, processed: false, error: 'Invalid Stripe signature' } };
   }
 
   let event;
   try {
     event = JSON.parse(payload);
   } catch {
-    return { received: true, processed: false, error: 'Invalid webhook payload JSON' };
+    return { status: 400, body: { received: true, processed: false, error: 'Invalid webhook payload JSON' } };
   }
 
   const eventId = String(event?.id || '').trim();
   const eventType = String(event?.type || '').trim();
   if (!eventId || !eventType) {
-    return { received: true, processed: false, error: 'Missing event id or type' };
+    return { status: 400, body: { received: true, processed: false, error: 'Missing event id or type' } };
   }
 
   const eventKey = `stripe-webhook:event:${eventId}`;
   const alreadyProcessed = await env.LICENSES.get(eventKey);
   if (alreadyProcessed) {
-    return { received: true, processed: true, duplicate: true, eventType };
+    return { status: 200, body: { received: true, processed: true, duplicate: true, eventType } };
   }
 
   const object = event?.data?.object || {};
   const email = normalizeEmail(extractStripeEmail(object));
   const extensionId = extractStripeExtensionId(object);
+  const isPaidObject = object.object === 'checkout.session'
+    ? object.payment_status === 'paid'
+    : isSucceededStripePayment(object);
+  const shouldGrant = PAID_WEBHOOK_EVENTS.has(eventType) && isPaidObject;
 
-  if (email) {
+  if (shouldGrant && email) {
     await env.LICENSES.put(`stripe-email:${email}`, '1');
   }
-  if (email && extensionId) {
+  if (shouldGrant && email && extensionId) {
     await recordStripeLicenseByEmail(env, email, extensionId);
   }
 
@@ -321,16 +347,20 @@ async function handleStripeWebhook(request, env) {
       processedAt: new Date().toISOString(),
       email: email || null,
       extensionId: extensionId || null,
+      granted: shouldGrant,
     }),
     { expirationTtl: WEBHOOK_EVENT_TTL_SEC }
   );
 
   return {
-    received: true,
-    processed: true,
-    eventType,
-    emailCaptured: Boolean(email),
-    extensionLinked: Boolean(email && extensionId),
+    status: 200,
+    body: {
+      received: true,
+      processed: true,
+      eventType,
+      emailCaptured: Boolean(shouldGrant && email),
+      extensionLinked: Boolean(shouldGrant && email && extensionId),
+    },
   };
 }
 
@@ -550,7 +580,6 @@ function paymentDescriptionText(item) {
   const meta = item.metadata || {};
   if (meta.product) parts.push(meta.product);
   if (meta.plan) parts.push(meta.plan);
-  if (item.customer_details?.email) parts.push(item.customer_details.email);
   if (Array.isArray(item.line_items?.data)) {
     for (const line of item.line_items.data) {
       if (line.description) parts.push(line.description);
@@ -580,6 +609,7 @@ function isQuickNotesStripePayment(item, extensionId) {
     item.amount_total ??
     item.amount_subtotal;
   const currency = (item.currency || '').toLowerCase();
+  // shortcut: legacy Payment Links may omit product description/metadata; scope to product ID if adding another $2.99 product.
   if (amount === QUICK_NOTES_PRICE_CENTS && currency === 'usd') return true;
 
   return false;

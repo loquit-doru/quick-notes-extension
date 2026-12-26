@@ -1,4 +1,4 @@
-# Quick Notes 1.8.1 · Chrome Web Store and Microsoft Edge Add-ons
+# Quick Notes 1.8.2 · Chrome Web Store and Microsoft Edge Add-ons
 
 ## Listing fields
 

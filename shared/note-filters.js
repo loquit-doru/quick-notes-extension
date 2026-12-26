@@ -73,19 +73,27 @@ const ENTITIES = [
  * "&lt;div"). Tags come out first, then the escapes go back in — the other
  * order would strip the user's own angle brackets.
  */
+function cleanSpace(value) {
+  if (!value) return '';
+  return String(value).replace(/\s+/g, ' ').trim();
+}
+
 /** Tags out first, then escapes back in - the other order eats the user's own angle brackets. */
 function plainText(value) {
   if (!value) return '';
   let text = String(value).replace(/<[^>]*>/g, ' ');
   for (const [pattern, char] of ENTITIES) text = text.replace(pattern, char);
-  return text.replace(/\s+/g, ' ').trim();
+  return cleanSpace(text);
 }
 
 export function searchableText(note) {
   if (!note) return '';
-  const tasks = Array.isArray(note.tasks) ? note.tasks.map((task) => task?.text) : [];
-  return plainText(
-    [note.title, note.content, ...tasks, note.contextUrl, note.contextTitle].filter(Boolean).join(' ')
+  // Only note.content stores HTML; title, tasks and context are plain text.
+  const tasks = Array.isArray(note.tasks) ? note.tasks.map((task) => cleanSpace(task?.text)) : [];
+  return cleanSpace(
+    [cleanSpace(note.title), plainText(note.content), ...tasks, cleanSpace(note.contextUrl), cleanSpace(note.contextTitle)]
+      .filter(Boolean)
+      .join(' ')
   );
 }
 
@@ -113,16 +121,16 @@ const SCORE_CONTEXT = 10;
 const SCORE_SPANNING = 5;
 
 function scoreNoteMatch(note, q) {
-  const title = plainText(note.title).toLowerCase();
+  const title = cleanSpace(note.title).toLowerCase();
   if (title === q) return SCORE_TITLE_EXACT;
   if (title && title.startsWith(q)) return SCORE_TITLE_PREFIX;
   if (title.includes(q)) return SCORE_TITLE;
 
   const tasks = Array.isArray(note.tasks) ? note.tasks : [];
-  if (tasks.some((task) => plainText(task?.text).toLowerCase().includes(q))) return SCORE_TASK;
+  if (tasks.some((task) => cleanSpace(task?.text).toLowerCase().includes(q))) return SCORE_TASK;
   if (plainText(note.content).toLowerCase().includes(q)) return SCORE_BODY;
 
-  const context = plainText([note.contextTitle, note.contextUrl].filter(Boolean).join(' ')).toLowerCase();
+  const context = cleanSpace([note.contextTitle, note.contextUrl].filter(Boolean).join(' ')).toLowerCase();
   if (context.includes(q)) return SCORE_CONTEXT;
 
   return searchableText(note).toLowerCase().includes(q) ? SCORE_SPANNING : 0;

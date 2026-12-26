@@ -206,3 +206,38 @@ test('tasks survive editing, search, JSON and Markdown export, history and resto
   await p.keyboard.press('Control+Enter');
   await expect(p.locator('.task-count')).toHaveText('1/2 tasks done');
 });
+
+test('reminders use local time and exports/imports preserve lines and safe URLs', async ({ popupPage: p }) => {
+  await p.locator('#newNoteBtn').click();
+  await p.locator('#noteTitleInput').fill('Fresh title');
+  await p.locator('#reminderBtn').click();
+  await p.locator('.reminder-quick-btn[data-minutes="15"]').click();
+  const value = await p.locator('#reminderDateTime').inputValue();
+  const deltaMin = await p.evaluate((v) => (new Date(v).getTime() - Date.now()) / 60000, value);
+  expect(deltaMin).toBeGreaterThan(13);
+  expect(deltaMin).toBeLessThan(16);
+  await p.locator('#setReminderBtn').click();
+  await expect(p.locator('#reminderBar')).toBeVisible();
+  await p.keyboard.press('Control+Enter');
+
+  const check = await p.evaluate(async () => {
+    const db = await import('/storage/db.js');
+    const created = await db.createNote('Line one<br>Line two<div>Line three</div>', 'Multiline');
+    const md = await db.exportNotes('md');
+    const txt = await db.exportNotes('txt');
+    await db.importNotes(JSON.stringify([
+      { id: 'imp-bad', title: 'Bad', content: 'x', contextUrl: 'javascript:alert(1)' },
+      { id: 'imp-ok', title: 'Ok', content: 'y', contextUrl: 'https://example.com/a' }
+    ]));
+    return {
+      md, txt,
+      bad: (await db.getNote('imp-bad')).contextUrl,
+      ok: (await db.getNote('imp-ok')).contextUrl,
+      reminder: (await db.getNote(created.id)) ? undefined : null
+    };
+  });
+  expect(check.md).toContain('Line one\nLine two\nLine three');
+  expect(check.txt).toContain('Line one\nLine two\nLine three');
+  expect(check.bad).toBeNull();
+  expect(check.ok).toBe('https://example.com/a');
+});

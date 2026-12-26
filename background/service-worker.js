@@ -3,6 +3,8 @@
 
 import '../shared/extpay-config.js';
 import '../lib/ExtPay.js';
+import { trackFunnelEvent } from '../shared/analytics.js';
+import { updateNote } from '../storage/db.js';
 import './capture.js';
 import './backups.js';
 
@@ -15,52 +17,6 @@ function isExtPayUserPaid(user) {
 }
 
 const PRO_API = 'https://quick-notes-pro.apiworkersdev.workers.dev';
-const ANALYTICS_SETTINGS_KEY = 'analyticsSettings';
-const ANALYTICS_EVENTS_KEY = 'analyticsEvents';
-const ANALYTICS_EVENT_LOG_KEY = 'analyticsEventLog';
-
-function sanitizeAnalyticsProps(props) {
-  const out = {};
-  for (const [key, value] of Object.entries(props || {})) {
-    if (value == null) continue;
-    if (typeof value === 'string') out[key] = value.slice(0, 120);
-    else if (typeof value === 'number' || typeof value === 'boolean') out[key] = value;
-  }
-  return out;
-}
-
-async function trackBackgroundFunnelEvent(name, props = {}) {
-  if (!name) return;
-  const result = await chrome.storage.local.get([
-    ANALYTICS_SETTINGS_KEY,
-    ANALYTICS_EVENTS_KEY,
-    ANALYTICS_EVENT_LOG_KEY,
-  ]);
-
-  const settings = result[ANALYTICS_SETTINGS_KEY] || { enabled: true };
-  if (settings.enabled === false) return;
-
-  const events = result[ANALYTICS_EVENTS_KEY] || {};
-  const log = Array.isArray(result[ANALYTICS_EVENT_LOG_KEY]) ? result[ANALYTICS_EVENT_LOG_KEY] : [];
-  const timestamp = new Date().toISOString();
-  const entry = events[name] || { count: 0, firstAt: timestamp };
-
-  entry.count += 1;
-  entry.lastAt = timestamp;
-  entry.lastProps = sanitizeAnalyticsProps(props);
-  events[name] = entry;
-
-  log.push({ name, at: timestamp, props: sanitizeAnalyticsProps(props) });
-  if (log.length > 200) {
-    log.splice(0, log.length - 200);
-  }
-
-  await chrome.storage.local.set({
-    [ANALYTICS_SETTINGS_KEY]: settings,
-    [ANALYTICS_EVENTS_KEY]: events,
-    [ANALYTICS_EVENT_LOG_KEY]: log,
-  });
-}
 
 async function getBackgroundExtensionId() {
   const { extensionId } = await chrome.storage.local.get(['extensionId']);
@@ -113,7 +69,7 @@ async function persistExtensionPayPro(user) {
     await chrome.storage.sync.set({ proUnlocked: true });
   } catch (_) {}
   if (user?.email) registerStripeLicenseBackground(user.email);
-  await trackBackgroundFunnelEvent('purchase_restored', { source: 'extensionpay_background' });
+  await trackFunnelEvent('purchase_restored', { source: 'extensionpay_background' });
 }
 
 async function syncExtensionPayProStatus() {
@@ -208,7 +164,7 @@ chrome.runtime.onInstalled.addListener((details) => {
         fastMode: false
       }
     });
-    trackBackgroundFunnelEvent('install', { source: 'runtime_onInstalled' });
+    trackFunnelEvent('install', { source: 'runtime_onInstalled' });
   }
 
   if (details.reason === 'update') {
@@ -219,7 +175,6 @@ chrome.runtime.onInstalled.addListener((details) => {
   }
 
   rescheduleAllReminders();
-  startReminderChecker();
   requestExtensionUpdateCheck();
 });
 
@@ -227,11 +182,8 @@ chrome.runtime.onStartup.addListener(() => {
   syncExtensionPayProStatus();
   debugLog('Chrome started, checking reminders');
   rescheduleAllReminders();
-  startReminderChecker();
   requestExtensionUpdateCheck();
 });
-
-requestExtensionUpdateCheck();
 
 // ============================================
 // REMINDER SYSTEM
@@ -257,6 +209,12 @@ function cancelReminder(noteId) {
   const alarmName = `reminder_${noteId}`;
   chrome.alarms.clear(alarmName);
   debugLog(`Reminder cancelled for note ${noteId}`);
+}
+
+function syncNoteReminder(noteId, reminder) {
+  updateNote(noteId, { reminder }, { touchUpdatedAt: false }).catch((err) => {
+    console.warn('Failed to sync reminder to note:', err);
+  });
 }
 
 async function rescheduleAllReminders() {
@@ -295,6 +253,7 @@ async function rescheduleAllReminders() {
           }
 
           reminders[noteId] = { ...reminderData, notified: true };
+          syncNoteReminder(noteId, reminders[noteId]);
         } else {
           rescheduled++;
           scheduleReminder(noteId, reminderData.time);
@@ -302,10 +261,11 @@ async function rescheduleAllReminders() {
       }
     }
 
-    await chrome.storage.local.set({ reminders });
+    if (missed > 0) await chrome.storage.local.set({ reminders });
     debugLog(`Reminders: ${rescheduled} rescheduled, ${missed} missed (notified now)`);
 
-    startReminderChecker();
+    if (rescheduled > 0) startReminderChecker();
+    else chrome.alarms.clear('reminder_checker');
   } catch (e) {
     console.error('Failed to reschedule reminders:', e);
   }
@@ -315,18 +275,26 @@ async function checkDueReminders() {
   const now = Date.now();
   const result = await chrome.storage.local.get(['reminders']);
   const reminders = result.reminders || {};
+  let changed = false;
+  let hasPending = false;
 
   debugLog('Checking reminders at', new Date(now).toLocaleString());
 
   for (const [noteId, reminderData] of Object.entries(reminders)) {
-    if (reminderData && reminderData.time && !reminderData.notified && reminderData.time <= now) {
+    if (!reminderData || !reminderData.time || reminderData.notified) continue;
+    if (reminderData.time <= now) {
       debugLog(`Due reminder found for note ${noteId}`);
       await triggerReminder(noteId, reminderData);
       reminders[noteId] = { ...reminderData, notified: true };
+      syncNoteReminder(noteId, reminders[noteId]);
+      changed = true;
+    } else {
+      hasPending = true;
     }
   }
 
-  await chrome.storage.local.set({ reminders });
+  if (changed) await chrome.storage.local.set({ reminders });
+  if (!hasPending) chrome.alarms.clear('reminder_checker');
 }
 
 async function triggerReminder(noteId, reminderData) {
@@ -372,6 +340,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
       await triggerReminder(noteId, reminderData);
       reminders[noteId] = { ...reminderData, notified: true };
       await chrome.storage.local.set({ reminders });
+      syncNoteReminder(noteId, reminders[noteId]);
       debugLog(`Reminder triggered for note: ${noteId}`);
     }
   }
@@ -394,7 +363,7 @@ chrome.notifications.onButtonClicked.addListener(async (notificationId, buttonIn
   if (noteId) {
     if (buttonIndex === 0) {
       await chrome.storage.local.set({ openNoteId: noteId });
-      chrome.action.openPopup();
+      chrome.action.openPopup?.()?.catch?.(() => {});
     } else if (buttonIndex === 1) {
       const snoozeTime = Date.now() + 10 * 60 * 1000;
       const result = await chrome.storage.local.get(['reminders']);
@@ -407,6 +376,7 @@ chrome.notifications.onButtonClicked.addListener(async (notificationId, buttonIn
           notified: false
         };
         await chrome.storage.local.set({ reminders });
+        syncNoteReminder(noteId, reminders[noteId]);
         scheduleReminder(noteId, snoozeTime);
 
         chrome.notifications.create({
@@ -439,7 +409,7 @@ chrome.notifications.onClicked.addListener(async (notificationId) => {
   const noteId = parseNoteIdFromNotification(notificationId);
   if (noteId) {
     await chrome.storage.local.set({ openNoteId: noteId });
-    chrome.action.openPopup();
+    chrome.action.openPopup?.()?.catch?.(() => {});
     chrome.notifications.clear(notificationId);
   }
 });

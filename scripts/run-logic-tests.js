@@ -11,6 +11,7 @@ const tests = [
   'tests/logic/note-filters.test.js',
   'tests/logic/note-search.test.js',
   'tests/logic/license-devices.test.js',
+  'tests/logic/worker-security.test.js',
   'tests/logic/store-review-url.test.js',
   'tests/logic/trial.test.js',
 ];

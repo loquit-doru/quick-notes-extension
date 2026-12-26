@@ -10,7 +10,7 @@ import { draftChanges, taskText, NOTE_COLORS, noteColor } from '../shared/editor
 import { createChecklist, showHistory } from './editor-tools.js';
 import { setupPanel, isPanel, claimEditor, releaseEditor, withIdleNote } from './views.js';
 import { FREE_NOTE_LIMIT, REVIEW_STATUS, getStoreReviewUrl } from '../shared/config.js';
-import { describeTrial, migrateFromStartDate, recordActiveDay } from '../shared/trial.js';
+import { describeTrial, localDayKey, migrateFromStartDate, recordActiveDay } from '../shared/trial.js';
 import {
   applyListFilters as applyListFiltersPure,
   countNeedsReview,
@@ -18,7 +18,7 @@ import {
   isBrowsableNote,
   rankNotesByQuery
 } from '../shared/note-filters.js';
-import { noteMatchesCurrentPage, noteMatchesCurrentDomain } from '../shared/url-utils.js';
+import { getHostname, noteMatchesCurrentPage, noteMatchesCurrentDomain } from '../shared/url-utils.js';
 import { getCurrentTabContext } from '../shared/tab-context.js';
 import {
   getAnalyticsSettings,
@@ -359,7 +359,7 @@ const FREE_LIMITS = {
 };
 
 function showLimitWarning(message) {
-  showToast(message + ' Upgrade to Pro');
+  showToast(`${message} · ${t('Upgrade to Pro')}`);
   openProModal('limits');
 }
 
@@ -1105,6 +1105,18 @@ function renderNotesList(filteredNotes = null) {
   if (elements.emptyState) elements.emptyState.style.display = 'none';
 
   if (elements.notesList) {
+    const activeQuery = (elements.searchInput?.value || '').trim();
+    const highlightPlain = (raw) => {
+      if (!activeQuery) return escapeHtml(raw);
+      const re = new RegExp(activeQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      let out = '';
+      let last = 0;
+      for (const m of String(raw || '').matchAll(re)) {
+        out += escapeHtml(raw.slice(last, m.index)) + '<mark>' + escapeHtml(m[0]) + '</mark>';
+        last = m.index + m[0].length;
+      }
+      return out + escapeHtml(raw.slice(last));
+    };
     elements.notesList.innerHTML = displayNotes.map(note => {
       const title = getNoteCardTitle(note);
       const preview = getPreview(note.content, title);
@@ -1112,16 +1124,22 @@ function renderNotesList(filteredNotes = null) {
       const done = note.tasks?.filter(task => task.done).length || 0;
       const reminder = note.reminder && !note.reminder.notified && Number(note.reminder.time);
       const inbox = note.reviewStatus === REVIEW_STATUS.NEW && !isArchivedNote(note);
+      const hasMeta = Boolean(total || reminder || note.contextUrl);
       const id = escapeHtml(note.id).replaceAll('"', '&quot;');
       const color = noteColor(note.color);
       const pinLabel = note.pinned ? t('Unpin note') : t('Pin note');
+      const dateStr = formatDate(note.updatedAt);
+      const previewHtml = preview
+        ? `<div class="note-card-preview${note.contextUrl ? ' is-quote' : ''}">${highlightPlain(preview)}</div>`
+        : '';
       return `
         <article class="note-card${note.pinned ? ' pinned' : ''}${inbox ? ' note-card--inbox' : ''}" data-id="${id}" data-color="${color}">
           <div class="note-card-header">
             <button type="button" class="note-card-title">
               ${note.pinned ? '<span class="pin-icon">' + icon('pin') + '</span>' : ''}
-              <span class="note-heading">${escapeHtml(title)}</span>
+              <span class="note-heading">${highlightPlain(title)}</span>
             </button>
+            ${!hasMeta ? `<span class="card-date-inline">${dateStr}</span>` : ''}
             <div class="note-card-actions">
               <div class="quick-actions">
                 <button class="btn-copy-note" title="${t('Copy to clipboard')}" aria-label="${t('Copy to clipboard')}">${icon('copy')}</button>
@@ -1132,13 +1150,13 @@ function renderNotesList(filteredNotes = null) {
               <button class="btn-note-menu" data-id="${id}" title="${t('More actions')}" aria-label="${t('More actions')}">${icon('dots')}</button>
             </div>
           </div>
-          ${preview ? '<div class="note-card-preview">' + preview + '</div>' : ''}
-          <div class="card-details">
+          ${previewHtml}
+          ${hasMeta ? `<div class="card-details">
             ${total ? `<span class="task-count"><progress max="${total}" value="${done}" aria-label="${t('Completed tasks')}"></progress>${t('{x} tasks done', done + '/' + total)}</span>` : ''}
             ${reminder ? `<span class="card-reminder">${icon('bell')}${new Date(reminder).toLocaleString(document.documentElement.lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>` : ''}
             ${note.contextUrl ? `<span class="note-card-context">${icon('link')}<span>${escapeHtml(getDomain(note.contextUrl))}</span></span>` : ''}
-            <span class="note-card-date">${formatDate(note.updatedAt)}</span>
-          </div>
+            <span class="note-card-date">${dateStr}</span>
+          </div>` : ''}
         </article>`;
     }).join('');
     closeAllNoteMenus();
@@ -1395,7 +1413,7 @@ function openEditor() {
   checklist.load(currentNote.tasks);
   const color = document.getElementById('noteColor');
   color.value = noteColor(currentNote.color);
-  color.parentElement.dataset.color = color.value;
+  syncEditorColorUI(color.value);
   document.querySelector('.writing-area').scrollTop = 0;
 
   if (elements.noteTitleInput) elements.noteTitleInput.value = currentNote?.title || '';
@@ -1475,7 +1493,7 @@ async function recordFirstSave({ title, content }) {
 function updateContextInfo() {
   if (!elements.contextInfo) return;
 
-  if (currentContext && currentContext.url && !currentContext.url.startsWith('chrome://')) {
+  if (currentContext && currentContext.url && /^https?:\/\//i.test(currentContext.url)) {
     elements.contextInfo.style.display = 'flex';
 
     const fav = currentContext.favicon || currentContext.favIconUrl;
@@ -1693,10 +1711,10 @@ async function renderTrashList() {
         <div class="trash-card" data-id="${id}">
           <div class="trash-card-info">
             <div class="trash-card-title">${escapeHtml(note.title || 'Untitled')}</div>
-            <div class="trash-card-date">Deleted ${daysAgo === 0 ? 'today' : daysAgo + 'd ago'} • Expires in ${expiresIn}d</div>
+            <div class="trash-card-date">${daysAgo === 0 ? t('Deleted today') : t('Deleted {x}d ago', daysAgo)} • ${t('Expires in {x}d', expiresIn)}</div>
           </div>
           <div class="trash-card-actions">
-            <button class="btn-restore" data-id="${id}">Restore</button>
+            <button class="btn-restore" data-id="${id}">${t('Restore')}</button>
             <button class="btn-delete-permanent" data-id="${id}" title="${t('Permanently delete')}">${icon('trash')}</button>
           </div>
         </div>
@@ -1732,7 +1750,7 @@ async function restoreNote(id) {
 }
 
 async function emptyTrash() {
-  twoStepConfirm(elements.emptyTrashBtn, 'Empty', async () => {
+  twoStepConfirm(elements.emptyTrashBtn, t('Empty'), async () => {
     const trash = await db.getTrash(isPro);
     await Promise.all(trash.map(note => cancelNoteReminder(note.id)));
     await db.emptyTrash();
@@ -1872,6 +1890,27 @@ function setFocusMode(on) {
   button.title = on ? 'Exit focus mode (Esc)' : t('Focus mode');
 }
 
+function syncEditorColorUI(value) {
+  const color = document.getElementById('noteColor');
+  if (color) color.parentElement.dataset.color = value;
+  const area = document.querySelector('.writing-area');
+  if (area) area.dataset.color = value;
+  document.querySelectorAll('.color-swatch').forEach((btn) => {
+    btn.setAttribute('aria-checked', String(btn.dataset.swatch === value));
+  });
+}
+
+function syncToolbarState() {
+  if (!currentNote) return;
+  document.querySelectorAll('.toolbar-btn[data-command]').forEach((btn) => {
+    try {
+      btn.setAttribute('aria-pressed', String(document.queryCommandState(btn.dataset.command)));
+    } catch {
+      btn.setAttribute('aria-pressed', 'false');
+    }
+  });
+}
+
 function setupToolbar() {
   document.getElementById('focusBtn').addEventListener('click', () => {
     setFocusMode(!document.body.classList.contains('focus-mode'));
@@ -1881,18 +1920,30 @@ function setupToolbar() {
   color.add(new Option(t('No color'), ''));
   for (const name of NOTE_COLORS) color.add(new Option(name[0].toUpperCase() + name.slice(1), name));
   color.addEventListener('change', () => {
-    color.parentElement.dataset.color = color.value;
+    syncEditorColorUI(color.value);
     scheduleAutoSave();
   });
+  const swatches = document.getElementById('colorSwatches');
+  if (swatches) {
+    swatches.addEventListener('click', (e) => {
+      const btn = e.target.closest('.color-swatch');
+      if (!btn) return;
+      color.value = btn.dataset.swatch || '';
+      syncEditorColorUI(color.value);
+      scheduleAutoSave();
+    });
+  }
   document.getElementById('historyBtn').addEventListener('click', openHistory);
   document.querySelectorAll('.toolbar-btn[data-command]').forEach(btn => {
     btn.addEventListener('click', () => {
       const command = btn.dataset.command;
       document.execCommand(command, false, null);
       if (elements.noteContentEditor) elements.noteContentEditor.focus();
+      syncToolbarState();
       scheduleAutoSave();
     });
   });
+  document.addEventListener('selectionchange', syncToolbarState);
 }
 
 // ============================================
@@ -1941,11 +1992,8 @@ function setupEventListeners() {
       
       const minutes = parseInt(btn.dataset.minutes);
       const reminderDate = new Date(Date.now() + minutes * 60 * 1000);
-      
-      // Format for datetime-local input
-      const formatted = reminderDate.toISOString().slice(0, 16);
       if (elements.reminderDateTime) {
-        elements.reminderDateTime.value = formatted;
+        elements.reminderDateTime.value = formatDateTimeLocal(reminderDate);
       }
     });
   });
@@ -2132,8 +2180,8 @@ async function setupAnalyticsControls() {
     });
     showToast(
       next
-        ? 'Local usage insights enabled (stored on this device only).'
-        : 'Local usage insights disabled.'
+        ? t('Local usage insights enabled (stored on this device only).')
+        : t('Local usage insights disabled.')
     );
   });
 }
@@ -2272,7 +2320,7 @@ async function updateBackupUI() {
     } else if (meta.tooLarge) {
       statusEl.textContent = t('Too large — use Download backup');
     } else {
-      statusEl.textContent = `${meta.noteCount} notes · ${backup.formatBackupTime(meta.savedAt)}`;
+      statusEl.textContent = `${t('{x} notes', meta.noteCount)} · ${backup.formatBackupTime(meta.savedAt)}`;
     }
   }
 
@@ -2316,8 +2364,7 @@ async function onProUnlocked(message) {
   backup.scheduleAutoBackup(true);
   await updateBackupUI();
   await updateBackupSafetyBanner();
-  showToast(message);
-  showToast(t('Tip: export a JSON backup before uninstalling — notes are not stored in the cloud'));
+  showToast(`${message} · ${t('Tip: export a JSON backup before uninstalling — notes are not stored in the cloud')}`, { duration: 4000 });
 }
 
 // ============================================
@@ -2327,7 +2374,7 @@ async function onProUnlocked(message) {
 async function exportNotes(format) {
   // Export is FREE for everyone - builds trust!
   if (!(await flushEditor())) return;
-  const data = await db.exportNotes(format);
+  const data = await db.exportNotes(format, (html) => htmlToPlainTextLines(html).join('\n'));
   const blob = new Blob([data], { type: 'text/plain' });
   const url = URL.createObjectURL(blob);
 
@@ -2386,21 +2433,21 @@ async function importNotes(file) {
       }));
       let count = 0;
       const foldersToImport = Array.isArray(parsed?.folders) ? parsed.folders : [];
+      const existingFolderIds = new Set((await db.getFolders()).map((f) => f.id));
       for (const folder of foldersToImport) {
-        if (!folder?.id || folder.isSystem) continue;
-        const existing = (await db.getFolders()).find((f) => f.id === folder.id);
-        if (!existing) {
-          await db.putFolder({
-            id: folder.id,
-            name: folder.name || 'Folder',
-            isSystem: false,
-            createdAt: folder.createdAt || Date.now()
-          });
-        }
+        if (!folder?.id || folder.isSystem || existingFolderIds.has(folder.id)) continue;
+        await db.putFolder({
+          id: folder.id,
+          name: folder.name || 'Folder',
+          isSystem: false,
+          createdAt: folder.createdAt || Date.now()
+        });
+        existingFolderIds.add(folder.id);
       }
       count = await db.importNotes(JSON.stringify(sanitized));
       showToast(t('Imported {x} notes!', count));
       await trackFunnelEvent('backup_restored_import', { source: 'json_import', count });
+      await loadFolders();
       await loadNotes();
       backup.scheduleAutoBackup(isPro);
       await updateBackupUI();
@@ -2512,7 +2559,7 @@ function getPreview(html, title) {
     picked.push(line);
     totalLen += addLen;
   }
-  return escapeHtml(picked.join('\n'));
+  return picked.join('\n');
 }
 
 function escapeHtml(text) {
@@ -2702,11 +2749,7 @@ function formatDate(timestamp) {
 }
 
 function getDomain(url) {
-  try {
-    return new URL(url).hostname.replace('www.', '');
-  } catch {
-    return url;
-  }
+  return getHostname(url) || url;
 }
 
 // ============================================
@@ -2757,8 +2800,7 @@ function updateRestoreUiForPaymentMethod() {
   if (emailInput) emailInput.placeholder = t('Email from Stripe receipt (optional if saved)');
   if (restoreBtn) restoreBtn.textContent = t('Restore purchase');
   if (hint) {
-    hint.innerHTML =
-      'We try ExtensionPay, then your <strong>Stripe receipt email</strong>. Same email as your card payment.';
+    hint.textContent = t('We try ExtensionPay, then your Stripe receipt email. Same email as your card payment.');
   }
 }
 
@@ -2767,16 +2809,15 @@ const RESTORE_SUPPORT_EMAIL = 'quicknotes.extension@gmail.com';
 function formatRestoreError(message) {
   if (!message) return message;
   if (/device limit reached|already active on 3 devices/i.test(message)) {
-    return (
-      'This purchase is already active on 3 devices. Contact support to reset your activations. ' +
-      `(${RESTORE_SUPPORT_EMAIL})`
+    return t(
+      'This purchase is already active on 3 devices. Contact support to reset your activations. ({x})',
+      RESTORE_SUPPORT_EMAIL
     );
   }
   if (/too many restore attempts/i.test(message)) {
-    return (
-      'Prea multe încercări de restaurare pentru acest email. Încearcă din nou peste aproximativ o oră. ' +
-      'Nu apăsa Restaurează în mod repetat. / Too many restore attempts for this email. Try again in about an hour. ' +
-      `Dacă ai plătit deja, scrie la ${RESTORE_SUPPORT_EMAIL} cu chitanța Stripe.`
+    return t(
+      'Too many restore attempts for this email. Try again in about an hour. Do not click Restore repeatedly. If you already paid, write to {x} with your Stripe receipt.',
+      RESTORE_SUPPORT_EMAIL
     );
   }
   return message;
@@ -2787,9 +2828,9 @@ function cardRestoreHelpSuffix() {
     window.QuickNotesPro?.EXTPAY_EXTENSION_ID ||
     (typeof QUICK_NOTES_EXTPAY !== 'undefined' && QUICK_NOTES_EXTPAY.EXTENSION_ID) ||
     'quick-notes-new';
-  return (
-    ` Try the Stripe email restore button, or ExtensionPay ("${slug}"). ` +
-    `If both fail, contact ${RESTORE_SUPPORT_EMAIL} with your Stripe receipt date and last 4 digits.`
+  return ' ' + t(
+    'Try the Stripe email restore button, or ExtensionPay ("{x}"). If both fail, contact quicknotes.extension@gmail.com with your Stripe receipt date and last 4 digits.',
+    slug
   );
 }
 
@@ -2823,14 +2864,14 @@ async function handleRestoreExtensionPay(btn) {
     if (!result) throw new Error('Restore unavailable');
 
     if (result?.success) {
-      btn.textContent = '✓ Restored!';
+      btn.textContent = t('✓ Restored!');
       btn.classList.add('success');
       if (statusEl) {
         statusEl.textContent = t('Pro restored via {x}!', 'ExtensionPay');
         statusEl.className = 'restore-note success';
       }
       await finishProRestore({
-        message: 'Pro restored via ExtensionPay!',
+        message: t('Pro restored via {x}!', 'ExtensionPay'),
         email: result.email || email,
       });
       return;
@@ -2871,7 +2912,7 @@ async function handleRestoreLicense(restoreBtn) {
       ? await restore({ email, openLogin: false })
       : null;
     if (result.success) {
-      restoreBtn.textContent = '✓ Restored!';
+      restoreBtn.textContent = t('✓ Restored!');
       restoreBtn.classList.add('success');
       const via =
         result.method === 'extpay'
@@ -2901,13 +2942,13 @@ async function handleRestoreLicense(restoreBtn) {
     if (statusEl) {
       const err = formatRestoreError(
         result?.error ||
-          'Could not restore yet. Enter your Stripe receipt email or use ExtensionPay above.'
+          t('Could not restore yet. Enter your Stripe receipt email or use ExtensionPay above.')
       );
       const rateLimited =
         result?.rateLimited || /too many restore attempts/i.test(result?.error || '');
       const extHint =
         !rateLimited && result?.needsLogin
-          ? ' Try "Restore with ExtensionPay" on this Chrome profile.'
+          ? ' ' + t('Try "Restore with ExtensionPay" on this Chrome profile.')
           : '';
       statusEl.textContent =
         err + extHint + (rateLimited ? '' : cardRestoreHelpSuffix());
@@ -3051,7 +3092,7 @@ function updateListFilterOverflowMenu() {
   const items = [
     {
       action: 'trash',
-      label: trashCountCache > 0 ? `Trash ${trashCountCache}` : 'Trash'
+      label: trashCountCache > 0 ? `${t('Trash')} ${trashCountCache}` : t('Trash')
     }
   ];
 
@@ -3151,13 +3192,13 @@ function renderFoldersList() {
         <button class="btn-delete-folder" data-id="${escapeHtml(f.id).replaceAll('"', '&quot;')}" title="${t('Delete folder')}" aria-label="${t('Delete folder')}">${icon('trash')}</button>
       </div>
     </div>
-  `).join('') || '<p style="color: var(--text-muted); font-size: 12px; padding: 10px;">No custom folders yet</p>';
+  `).join('') || `<p style="color: var(--text-muted); font-size: 12px; padding: 10px;">${t('No custom folders yet')}</p>`;
 }
 
 async function renameFolderById(folderId) {
   const folder = folders.find((f) => f.id === folderId);
   if (!folder) return;
-  const newName = prompt('Rename folder', folder.name);
+  const newName = prompt(t('Rename folder'), folder.name);
   if (!newName || !newName.trim()) return;
   try {
     await db.renameFolder(folderId, newName.trim());
@@ -3165,7 +3206,7 @@ async function renameFolderById(folderId) {
     renderFoldersList();
     showToast(t('Folder renamed'));
   } catch (err) {
-    showToast(err.message || 'Could not rename folder');
+    showToast(err.message || t('Could not rename folder'));
   }
 }
 
@@ -3184,7 +3225,7 @@ async function addFolder() {
 }
 
 async function deleteFolderById(folderId) {
-  const btn = elements.foldersList?.querySelector(`.btn-delete-folder[data-id="${folderId}"]`);
+  const btn = elements.foldersList?.querySelector(`.btn-delete-folder[data-id="${CSS.escape(folderId)}"]`);
   if (!btn) return;
   twoStepConfirm(btn, icon('trash'), async () => {
     await db.deleteFolder(folderId);
@@ -3551,6 +3592,11 @@ function setupFoldersAndPinListeners() {
 
 let selectedReminderTime = null;
 
+function formatDateTimeLocal(date) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${localDayKey(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function openReminderModal() {
   if (!currentNote) return;
   
@@ -3558,10 +3604,10 @@ function openReminderModal() {
   selectedReminderTime = null;
   document.querySelectorAll('.reminder-quick-btn').forEach(b => b.classList.remove('active'));
   
-  // Set default datetime to 1 hour from now
+  // Set default datetime to 1 hour from now (in local time, as datetime-local expects).
   const defaultTime = new Date(Date.now() + 60 * 60 * 1000);
   if (elements.reminderDateTime) {
-    elements.reminderDateTime.value = defaultTime.toISOString().slice(0, 16);
+    elements.reminderDateTime.value = formatDateTimeLocal(defaultTime);
   }
   
   if (elements.reminderModal) {
@@ -3592,6 +3638,9 @@ async function setReminder() {
     showToast(t('Please select a future time'));
     return;
   }
+
+  // Persist any just-typed title before sending it to the service worker.
+  if (!(await flushEditor())) return;
   
   // Send to service worker to set alarm
   const response = await chrome.runtime.sendMessage({
@@ -3616,12 +3665,14 @@ async function setReminder() {
     const reminderDate = new Date(reminderTime);
     const timeStr = reminderDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const dateStr = reminderDate.toLocaleDateString([], { month: 'short', day: 'numeric' });
-    showToast(t('Reminder set for {x}', `${dateStr}, ${timeStr}`));
+    const confirmation = t('Reminder set for {x}', `${dateStr}, ${timeStr}`);
 
     if (!onboardingState.reminderCreated) {
       await saveOnboardingState({ reminderCreated: true });
-      showToast(t('Step 3/3: Open Settings and download a JSON backup before uninstalling.'));
+      showToast(`${confirmation} · ${t('Step 3/3: Open Settings and download a JSON backup before uninstalling.')}`, { duration: 4000 });
       await trackFunnelEvent('onboarding_backup_nudge_shown', { source: 'reminder' });
+    } else {
+      showToast(confirmation);
     }
   }
 }
@@ -3664,13 +3715,13 @@ function updateReminderBar() {
     const days = Math.floor(hours / 24);
     
     if (days > 0) {
-      displayText = `${days} day${days > 1 ? 's' : ''} from now`;
+      displayText = t('{x}d from now', days);
     } else if (hours > 0) {
-      displayText = `${hours} hour${hours > 1 ? 's' : ''} from now`;
+      displayText = t('{x}h from now', hours);
     } else if (minutes > 0) {
-      displayText = `${minutes} min from now`;
+      displayText = t('{x} min from now', minutes);
     } else {
-      displayText = 'Very soon';
+      displayText = t('Very soon');
     }
     
     // Also show actual time
@@ -3683,13 +3734,13 @@ function updateReminderBar() {
     // Update button to show it has reminder
     if (elements.reminderBtn) {
       elements.reminderBtn.classList.add('has-reminder');
-      elements.reminderBtn.title = 'Edit reminder';
+      elements.reminderBtn.title = t('Edit reminder');
     }
   } else {
     elements.reminderBar.style.display = 'none';
     if (elements.reminderBtn) {
       elements.reminderBtn.classList.remove('has-reminder');
-      elements.reminderBtn.title = 'Set reminder';
+      elements.reminderBtn.title = t('Set reminder');
     }
   }
 }
@@ -3704,6 +3755,9 @@ async function loadNoteReminder() {
   });
   
   if (reminder) {
+    if (reminder.notified && !currentNote.reminder?.notified) {
+      await db.updateNote(currentNote.id, { reminder }, { touchUpdatedAt: false });
+    }
     currentNote.reminder = reminder;
   }
   

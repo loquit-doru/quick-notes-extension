@@ -30,6 +30,14 @@ describe('searchableText', () => {
     assert.equal(searchableText(note({ content: '&amp;lt;' })), '&lt;');
   });
 
+  it('keeps angle brackets and entities in plain-text fields', () => {
+    const budget = note({ title: 'Budget <500 and savings >200', content: 'hello' });
+    assert.equal(noteMatchesQuery(budget, 'savings'), true);
+    const spanned = note({ title: 'a < b', content: 'important middle word', tasks: [{ text: 'c > d' }] });
+    assert.equal(noteMatchesQuery(spanned, 'middle'), true);
+    assert.equal(searchableText(note({ title: 'x &lt; y' })), 'x &lt; y');
+  });
+
   it('includes the title, tasks and page context', () => {
     const text = searchableText(note({
       title: 'Groceries',

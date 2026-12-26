@@ -35,7 +35,11 @@ const PATTERNS = [
   // element.textContent = 'Some English'
   [/\.(?:textContent|innerText)\s*=\s*'([A-Z][^'${}]{2,70})'/g, 'textContent assignment'],
   // showToast('Some English') — the family that started this
-  [/show(?:Toast|LimitWarning)\(\s*'([A-Za-z][^'${}]{2,70})'/g, 'toast or limit warning']
+  [/show(?:Toast|LimitWarning)\(\s*'([A-Za-z][^'${}]{2,70})'/g, 'toast or limit warning'],
+  // prompt('Rename folder', ...)
+  [/\bprompt\(\s*'([A-Z][^'${}]{2,70})'/g, 'prompt dialog'],
+  // Hardcoded Romanian text outside shared/language.js
+  [/'([^']*\b(?:Prea multe|încercări|chitanța|Restaurează)\b[^']*)'/gi, 'hardcoded Romanian string']
 ];
 
 /** English-looking literal, its file and line, for every match we are not told to allow. */

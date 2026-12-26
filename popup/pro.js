@@ -404,16 +404,6 @@ if (extpay) {
   });
 }
 
-/** DEV ONLY — unlock Pro locally without payment. Do not ship to production users. */
-async function grantProLocally() {
-  await setProUnlocked({
-    proPaidAt: new Date().toISOString(),
-    paymentMethod: 'dev-local',
-  });
-  console.warn('[Quick Notes] grantProLocally() — dev unlock only');
-  return { success: true, method: 'dev-local' };
-}
-
 // Export for use in popup.js
 window.QuickNotesPro = {
   readProUnlocked,
@@ -427,7 +417,6 @@ window.QuickNotesPro = {
   trySilentStripeRestore,
   registerStripeLicense,
   savePayerEmail,
-  grantProLocally,
   getExtensionId,
   getDeviceId,
   getLicenseClientIds,
@@ -437,27 +426,6 @@ window.QuickNotesPro = {
   EXTPAY_EXTENSION_ID,
   PRO_API,
 };
-
-// DEV: Reset Pro status for testing
-async function resetProStatus() {
-  const keys = [
-    'proUnlocked',
-    // Legacy keys from deprecated crypto flow.
-    'cryptoTxHash',
-    'cryptoPaidAt',
-    'proPaidAt',
-    'paymentMethod',
-    'payerEmail',
-    'proEmail',
-  ];
-  await chrome.storage.local.remove(keys);
-  await chrome.storage.sync.remove(keys);
-  console.log('🔄 Pro status reset! Reload extension.');
-  return true;
-}
-
-// Export reset function
-window.QuickNotesPro.resetProStatus = resetProStatus;
 
 
 

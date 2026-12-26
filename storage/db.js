@@ -378,8 +378,29 @@ export async function togglePin(id) {
 }
 
 
+function htmlToText(html) {
+  if (!html) return '';
+  const tpl = document.createElement('template');
+  tpl.innerHTML = String(html)
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/?(?:div|p|li)(?:\s[^>]*)?>/gi, '\n');
+  return (tpl.content.textContent || '')
+    .split('\n')
+    .map(line => line.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
+function safeHttpUrl(value) {
+  return typeof value === 'string' && /^https?:\/\//i.test(value.trim()) ? value.trim() : null;
+}
+
+function safeFaviconUrl(value) {
+  return typeof value === 'string' && /^(?:https?:\/\/|data:image\/)/i.test(value.trim()) ? value.trim() : null;
+}
+
 // Export notes
-export async function exportNotes(format = 'json') {
+export async function exportNotes(format = 'json', toText = htmlToText) {
   const notes = await getAllNotes();
   
   if (format === 'json') {
@@ -392,10 +413,7 @@ export async function exportNotes(format = 'json') {
       if (note.contextUrl) {
         md += `> Source: [${note.contextTitle || note.contextUrl}](${note.contextUrl})\n\n`;
       }
-      // Convert HTML to plain text
-      const div = document.createElement('div');
-      div.innerHTML = note.content;
-      md += div.textContent || '';
+      md += toText(note.content);
       if (note.tasks?.length) md += '\n\n' + taskText(note.tasks);
       md += `\n\n---\n*Created: ${new Date(note.createdAt).toLocaleString()}*\n`;
       return md;
@@ -408,9 +426,7 @@ export async function exportNotes(format = 'json') {
       if (note.contextUrl) {
         txt += `Source: ${note.contextUrl}\n`;
       }
-      const div = document.createElement('div');
-      div.innerHTML = note.content;
-      txt += (div.textContent || '') + '\n';
+      txt += toText(note.content) + '\n';
       if (note.tasks?.length) txt += taskText(note.tasks) + '\n';
       return txt;
     }).join('\n\n');
@@ -437,12 +453,12 @@ export async function importNotes(jsonString) {
   }
 
   await initDB();
-  let count = 0;
+  const normalized = [];
 
   for (const item of imported) {
     if (!item || typeof item !== 'object') continue;
 
-    const note = {
+    normalized.push({
       id: typeof item.id === 'string' ? item.id : generateId(),
       title: typeof item.title === 'string' ? item.title : 'Imported',
       content: typeof item.content === 'string' ? item.content : '',
@@ -452,26 +468,30 @@ export async function importNotes(jsonString) {
       folderId: item.folderId ?? null,
       createdAt: typeof item.createdAt === 'number' ? item.createdAt : Date.now(),
       updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : Date.now(),
-      contextUrl: item.contextUrl ?? null,
+      contextUrl: safeHttpUrl(item.contextUrl),
       contextTitle: item.contextTitle ?? null,
-      contextFavicon: item.contextFavicon ?? null,
+      contextFavicon: safeFaviconUrl(item.contextFavicon),
       reminder: item.reminder ?? null,
       reviewStatus: item.reviewStatus ?? REVIEW_STATUS.REVIEWED
-    };
+    });
+  }
 
+  if (normalized.length) {
     await new Promise((resolve, reject) => {
-      // A backup may contain a note that is currently in Trash.
+      // Single atomic write: a backup may contain notes that are currently in Trash.
       const tx = db.transaction([STORE_NAME, TRASH_STORE], 'readwrite');
-      tx.objectStore(TRASH_STORE).delete(note.id);
-      tx.objectStore(STORE_NAME).put(note);
+      const notesStore = tx.objectStore(STORE_NAME);
+      const trashStore = tx.objectStore(TRASH_STORE);
+      for (const note of normalized) {
+        trashStore.delete(note.id);
+        notesStore.put(note);
+      }
       tx.oncomplete = () => resolve();
       tx.onabort = () => reject(tx.error);
     });
-    count++;
+    changes.postMessage({ folders: false });
   }
-
-  if (count) changes.postMessage({ folders: false });
-  return count;
+  return normalized.length;
 }
 
 // ============================================

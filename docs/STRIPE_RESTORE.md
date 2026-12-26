@@ -48,15 +48,15 @@ wrangler deploy
 | Method | Path | Purpose |
 |--------|------|---------|
 | GET | `/check?id=<extensionId>` | Is this install licensed? |
-| POST | `/activate-stripe` | Restore by Stripe receipt email (rate-limited) |
-| POST | `/register-stripe-license` | Pre-link after payment (no rate limit) |
-| POST | `/webhook/stripe` | Signature-verified Stripe webhook; records paid emails and links known extension IDs |
+| POST | `/activate-stripe` | Restore by Stripe receipt email (rate-limited per email and IP, including failed lookups) |
+| POST | `/register-stripe-license` | Pre-link after payment (same rate limits as `/activate-stripe`) |
+| POST | `/webhook/stripe` | Signature-verified Stripe webhook; grants only on paid events (`checkout.session.completed` with `payment_status: "paid"`, `checkout.session.async_payment_succeeded`, `payment_intent.succeeded`, `charge.succeeded`) |
 | POST | `/admin/clear-rate-limit` | Dev: clear rate limit for one email (`Authorization: Bearer` + `ADMIN_DEV_TOKEN` secret, + basic per-IP rate limit) |
 
 ### Stripe verification (`/activate-stripe`)
 
 1. Normalize email lowercase.
-2. Rate limit: **10 successful restores / email / hour** (KV key `rate:stripe-activate:{email}`). Failed attempts (no Stripe match, wrong email) do **not** increment the counter.
+2. Rate limit: **10 restore attempts / email / hour** (KV key `rate:stripe-activate:{email}`) and **30 / IP / hour**, counting failed attempts as well.
 3. If `STRIPE_SECRET_KEY` set (your Stripe account — must be the account that received the charge):
    - `charges.search` and `payment_intents.search` by receipt email
    - `checkout/sessions.search` by `customer_email` / `customer_details.email`
@@ -199,11 +199,7 @@ Full steps, protected prefixes, and safety rules: [KV_LEGACY_CLEANUP.md](./KV_LE
 
 ## Dev-only local unlock
 
-Extension popup DevTools (not for customers):
-
-```js
-await QuickNotesPro.grantProLocally()
-```
+`grantProLocally()` has been removed from production builds (`popup/pro.js`). For local testing, set `chrome.storage.local.set({ proUnlocked: true })` in DevTools.
 
 ---
 
