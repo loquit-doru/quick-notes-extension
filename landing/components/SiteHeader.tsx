@@ -33,7 +33,7 @@ export function SiteHeader() {
           </a>
         </nav>
         <div className="hidden sm:block">
-          <StoreButtons layout="row" variantChrome="primary" variantEdge="ghost" />
+          <StoreButtons layout="row" />
         </div>
       </div>
     </header>

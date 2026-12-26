@@ -59,37 +59,39 @@ function renderHtml(shot, popupDataUri) {
     '* { margin: 0; padding: 0; box-sizing: border-box; }',
     'body { width: ' + WIDTH + 'px; height: ' + HEIGHT + 'px; overflow: hidden;',
     '  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;',
-    '  background: #060a1c; -webkit-font-smoothing: antialiased; }',
+    '  background: #e9e6dd; -webkit-font-smoothing: antialiased; }',
     '.stage { position: relative; width: 100%; height: 100%;',
     '  display: grid; grid-template-columns: 1fr 480px;',
-    '  align-items: center; gap: 40px; padding: 0 48px;',
-    '  background: radial-gradient(120% 90% at 100% 0%, rgba(124,58,237,0.55) 0%, rgba(124,58,237,0) 55%),',
-    '    radial-gradient(90% 80% at 0% 100%, rgba(29,78,216,0.35) 0%, rgba(29,78,216,0) 60%),',
-    '    linear-gradient(135deg, #070c22 0%, #0b1338 45%, #1a1153 100%); }',
-    '.copy { height: 100%; display: grid; grid-template-rows: auto 1fr auto; padding: 62px 0 104px; }',
+    '  align-items: center; gap: 40px; padding: 0 56px;',
+    '  background: radial-gradient(circle at 86% 18%, rgba(247,228,156,0.42) 0%, rgba(247,228,156,0) 48%),',
+    '    radial-gradient(circle at 10% 90%, rgba(27,77,58,0.10) 0%, rgba(27,77,58,0) 52%),',
+    '    #e9e6dd; }',
+    '.copy { height: 100%; display: grid; grid-template-rows: auto 1fr auto; padding: 62px 0 88px; }',
     '.copy-mid { align-self: center; }',
-    '.brand { display: flex; align-items: center; gap: 14px; }',
-    '.brand .bolt { font-size: 34px; line-height: 1; }',
-    '.brand .name { font-size: 31px; font-weight: 700; color: #fff; letter-spacing: -0.3px; }',
-    'h1 { font-size: 58px; line-height: 1.05; font-weight: 800; letter-spacing: -2px; color: #fff; }',
-    'h1 .accent { background: linear-gradient(90deg, #a78bfa 0%, #60a5fa 100%);',
-    '  -webkit-background-clip: text; -webkit-text-fill-color: transparent; }',
-    '.sub { margin-top: 24px; font-size: 21px; line-height: 1.5; color: #b6c0e0; max-width: 470px; }',
-    '.pro-note { margin-top: 14px; display: inline-block; font-size: 15px; font-weight: 600;',
-    '  color: #fbbf24; border: 1px solid rgba(251,191,36,0.35); background: rgba(251,191,36,0.1);',
+    '.brand { display: flex; align-items: center; gap: 12px; }',
+    '.mark { width: 42px; height: 42px; border-radius: 11px; background: #1b4d3a; color: #fcfcf8;',
+    '  display: grid; place-items: center; box-shadow: 0 3px 0 #123427; }',
+    '.mark svg { width: 22px; height: 22px; fill: currentColor; stroke: currentColor; }',
+    '.brand .name { font-family: Georgia, serif; font-size: 29px; font-weight: 700; color: #1c241e; letter-spacing: -0.4px; }',
+    'h1 { font-family: Georgia, serif; font-size: 58px; line-height: 1.07; font-weight: 700; letter-spacing: -1.6px; color: #1c241e; }',
+    'h1 .accent { color: #1b4d3a; background: #f7e49c; padding: 0 8px 4px; border-radius: 6px; box-decoration-break: clone; }',
+    '.sub { margin-top: 24px; font-size: 21px; line-height: 1.5; color: #414c43; max-width: 470px; }',
+    '.pro-note { margin-top: 16px; display: inline-block; font-size: 15px; font-weight: 600;',
+    '  color: #8f630e; border: 1px solid #d9bf78; background: #fff9e3;',
     '  padding: 6px 12px; border-radius: 8px; }',
-    '.chips { display: flex; gap: 14px; flex-wrap: wrap; align-self: end; }',
-    '.chip { display: flex; align-items: center; gap: 9px; padding: 14px 20px; border-radius: 13px;',
-    '  font-size: 16px; font-weight: 600; color: #eef2ff;',
-    '  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.11); }',
+    '.chips { display: flex; gap: 12px; flex-wrap: wrap; align-self: end; }',
+    '.chip { display: flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 11px;',
+    '  font-size: 16px; font-weight: 600; color: #1c241e;',
+    '  background: #fdfcf8; border: 1px solid #d1cab9; box-shadow: 0 2px 0 #cbc4b3; }',
+    '.chip span { color: #1b4d3a; font-weight: 700; }',
     '/* The popup at its true proportions, captured from the running extension. */',
     '.device { justify-self: center; border-radius: 18px; overflow: hidden;',
-    '  border: 1px solid rgba(255,255,255,0.09); box-shadow: 0 40px 90px rgba(0,0,0,0.55); }',
-    '.device img { display: block; width: 418px; height: auto; }',
+    '  border: 1px solid #cbc4b3; box-shadow: 0 4px 0 #cbc4b3, 0 26px 60px rgba(28,36,30,0.20); }',
+    '.device img { display: block; width: 416px; height: auto; }',
     '</style></head><body>',
     '<div class="stage">',
     '  <div class="copy">',
-    '    <div class="brand"><img width="44" src="' + logo + '"><span class="name">Quick Notes</span></div>',
+    '    <div class="brand"><span class="mark"><svg viewBox="0 0 24 24"><path d="M14 1 4 14h7l-1 9 10-13h-7z"/></svg></span><span class="name">Quick Notes</span></div>',
     '    <div class="copy-mid">',
     '      <h1>' + shot.headTop + '<br><span class="accent">' + shot.headBottom + '</span></h1>',
     '      <div class="sub">' + shot.sub + '</div>',
@@ -127,7 +129,7 @@ async function capturePopupStates(browser) {
   await page.evaluate(async () => {
     await chrome.storage.local.clear();
     await chrome.storage.local.set({
-      hasLaunched: true, uiLanguage: 'en', settings: { theme: 'dark', includeContext: true },
+      hasLaunched: true, uiLanguage: 'en', settings: { theme: 'light', includeContext: true },
       proUnlocked: true,
       trialStartDate: Date.now(),
       // Suppresses the backup tip: it is honest UI, but not what these shots show.
@@ -161,7 +163,7 @@ async function capturePopupStates(browser) {
         updatedAt: Date.now() - i * 86400000,
         contextUrl: i === 1 ? 'https://example.org/field-notes' : null,
         contextTitle: i === 1 ? 'Field Notes · Studying over time' : null,
-        color: ['amber','mint','blue','rose','violet'][i],
+        color: ['amber','mint','sky','rose','iris'][i],
         tasks: i === 1 ? [{text:'Read the article',done:true},{text:'Try a spaced review tomorrow',done:false}] : [],
         contextFavicon: null,
         reminder: null
@@ -195,19 +197,27 @@ async function capturePopupStates(browser) {
   states.editor = await snap();
   await page.locator('#backBtn').click();
   await page.locator('#tab-notes').click();
-  await page.locator('.folder-pill[data-folder-id="work"]').click();
-  await page.waitForTimeout(400);
-  states.work = await snap();
 
+  // Capture search highlight in Light mode, then switch Shot 3 (notes) to Night Desk Dark mode!
   await page.locator('.folder-pill[data-folder-id="all"]').click();
-  await page.locator('#searchInput').fill('notes');
+  await page.locator('#searchInput').fill('spacing');
   await page.waitForTimeout(600);
   states.search = await snap();
 
+  await page.locator('#clearSearch').click();
   await page.locator('#settingsBtn').click();
   await page.locator('#downloadBackupBtn').evaluate(el => el.scrollIntoView({block:'center', behavior:'instant'}));
   await page.waitForTimeout(300);
   states.backup = await snap();
+  await page.locator('#closeSettingsBtn').click();
+
+  await page.evaluate(async () => {
+    const { settings } = await chrome.storage.local.get(['settings']);
+    await chrome.storage.local.set({ settings: { ...settings, theme: 'dark' } });
+  });
+  await reload();
+  states.notes = await snap();
+
   await page.close();
   return states;
 }
@@ -238,42 +248,53 @@ function renderPromoHtml(promo) {
 <html><head><meta charset="utf-8"><style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
+    position: relative;
     width: ${promo.width}px; height: ${promo.height}px; overflow: hidden;
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     background:
-      radial-gradient(120% 100% at 100% 0%, rgba(124, 58, 237, 0.6) 0%, rgba(124, 58, 237, 0) 60%),
-      linear-gradient(135deg, #070c22 0%, #0d1642 50%, #1b1157 100%);
-    color: #fff;
+      radial-gradient(circle at 92% 15%, rgba(247, 228, 156, 0.48) 0%, rgba(247, 228, 156, 0) 50%),
+      radial-gradient(circle at 8% 92%, rgba(27, 77, 58, 0.08) 0%, rgba(27, 77, 58, 0) 52%),
+      #e9e6dd;
+    color: #1c241e;
     display: flex; align-items: center;
-    padding: ${wide ? '0 72px' : '0 28px'};
+    padding: ${wide ? '0 72px' : '0 24px'};
   }
   .brand { display: flex; align-items: center; gap: ${wide ? '14px' : '9px'}; }
-  .bolt { font-size: ${wide ? '40px' : '24px'}; line-height: 1; }
-  .name { font-size: ${wide ? '38px' : '23px'}; font-weight: 700; letter-spacing: -0.4px; }
+  .mark {
+    width: ${wide ? '48px' : '32px'}; height: ${wide ? '48px' : '32px'};
+    border-radius: ${wide ? '12px' : '8px'};
+    background: #1b4d3a; color: #fcfcf8;
+    display: grid; place-items: center;
+    box-shadow: 0 3px 0 #123427;
+  }
+  .mark svg { width: ${wide ? '26px' : '17px'}; height: ${wide ? '26px' : '17px'}; fill: currentColor; }
+  .name { font-family: Georgia, serif; font-size: ${wide ? '38px' : '23px'}; font-weight: 700; letter-spacing: -0.4px; }
   h1 {
+    font-family: Georgia, serif;
     margin-top: ${wide ? '22px' : '12px'};
-    font-size: ${wide ? '42px' : '20px'};
-    line-height: 1.2; font-weight: 700; letter-spacing: -0.6px;
-    color: #dfe6ff;
+    font-size: ${wide ? '44px' : '22px'};
+    line-height: 1.18; font-weight: 700; letter-spacing: -0.8px;
+    color: #1b4d3a;
   }
   .sub {
-    margin-top: ${wide ? '18px' : '9px'};
-    font-size: ${wide ? '19px' : '12px'};
-    line-height: 1.5; color: #a9b5db;
+    margin-top: ${wide ? '16px' : '9px'};
+    font-size: ${wide ? '19px' : '12.5px'};
+    line-height: 1.5; color: #414c43;
   }
   .kbd {
-    display: inline-block; margin-top: ${wide ? '26px' : '13px'};
+    display: inline-block; margin-top: ${wide ? '24px' : '13px'};
     font-family: Consolas, monospace; font-size: ${wide ? '16px' : '11px'};
-    font-weight: 600; color: #e9edff;
-    background: rgba(255, 255, 255, 0.09);
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    font-weight: 600; color: #1c241e;
+    background: #fdfcf8;
+    border: 1px solid #d1cab9;
+    box-shadow: 0 2px 0 #cbc4b3;
     padding: ${wide ? '9px 15px' : '5px 9px'}; border-radius: 8px;
   }
 </style></head>
 <body>
   <div>
-    <div class="brand"><img width="${wide ? 60 : 38}" src="${logo}"><span class="name">Quick Notes</span></div>
+    <div class="brand"><span class="mark"><svg viewBox="0 0 24 24"><path d="M14 1 4 14h7l-1 9 10-13h-7z"/></svg></span><span class="name">Quick Notes</span></div>
     <h1>${promo.headline}</h1>
     <div class="sub">${promo.sub}</div>
     ${wide ? '<div class="kbd">Ctrl + Shift + Q</div>' : ''}
@@ -338,10 +359,18 @@ for (const promo of PROMOS) {
     await page.evaluate(src => {
       const img = document.createElement('img');
       img.src = src;
-      img.style.cssText='position:absolute;width:400px;right:85px;top:64px;border-radius:22px;transform:rotate(5deg);box-shadow:0 12px 64px #080828';
+      img.style.cssText='position:absolute;width:400px;right:85px;top:62px;border-radius:20px;border:1px solid #cbc4b3;transform:rotate(5deg);box-shadow:0 4px 0 #cbc4b3, 0 22px 54px rgba(28,36,30,0.22)';
       document.body.append(img);
       return img.decode();
     }, states.editor);
+  } else {
+    await page.evaluate(src => {
+      const img = document.createElement('img');
+      img.src = src;
+      img.style.cssText='position:absolute;width:166px;right:12px;top:30px;border-radius:11px;border:1px solid #cbc4b3;transform:rotate(4deg);box-shadow:0 2px 0 #cbc4b3, 0 12px 28px rgba(28,36,30,0.20)';
+      document.body.append(img);
+      return img.decode();
+    }, states.inbox);
   }
   const file = path.join(REPO_ROOT, promo.file);
   await page.screenshot({ path: file });

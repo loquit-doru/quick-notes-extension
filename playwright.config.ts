@@ -32,7 +32,7 @@ export default defineConfig({
     }
   ],
   webServer: {
-    command: 'npm run build && npm run start -- -p 3456',
+    command: 'npm run build && npm run start -- -H 127.0.0.1 -p 3456',
     cwd: './landing',
     url: 'http://127.0.0.1:3456',
     reuseExistingServer: !process.env.CI,
