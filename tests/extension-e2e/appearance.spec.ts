@@ -19,7 +19,13 @@ test('focus mode, progress and note color survive editing without duplicate prev
   await p.locator('#newNoteBtn').click();
   await p.locator('#noteTitleInput').fill('Budget & review');
   await p.locator('#noteContentEditor').fill('Budget & review');
-  await p.locator('#noteColor').selectOption('mint', { timeout: 3000 });
+  await expect(p.locator('#noteColor')).toBeHidden();
+  await p.getByRole('radio', { name: 'Mint' }).click({ timeout: 3000 });
+  await expect(p.getByRole('radio', { name: 'Mint' })).toHaveAttribute('aria-checked', 'true');
+  await p.getByRole('radio', { name: 'Mint' }).press('ArrowRight');
+  await expect(p.getByRole('radio', { name: 'Amber' })).toHaveAttribute('aria-checked', 'true');
+  await expect(p.getByRole('radio', { name: 'Amber' })).toBeFocused();
+  await p.getByRole('radio', { name: 'Mint' }).click();
   await p.locator('#addTaskBtn').click();
   await p.locator('.task-text').fill('First');
   await p.locator('#taskList input[type=checkbox]').check();
@@ -35,9 +41,9 @@ test('focus mode, progress and note color survive editing without duplicate prev
   await expect(p.locator('.note-card progress')).toHaveJSProperty('value', 1);
   await p.reload();
   await p.locator('.note-card-title').click();
-  await expect(p.locator('#noteColor')).toHaveValue('mint');
+  await expect(p.getByRole('radio', { name: 'Mint' })).toHaveAttribute('aria-checked', 'true');
   await expect(p.locator('#noteContentEditor')).toHaveText('Budget & review');
-  await p.locator('#noteColor').selectOption('');
+  await p.getByRole('radio', { name: 'No color' }).click();
   await p.locator('#backBtn').click();
   await expect(p.locator('.note-card')).toHaveAttribute('data-color', '');
 });

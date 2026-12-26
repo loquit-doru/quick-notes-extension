@@ -1,11 +1,11 @@
 # Browser store release checklist (Chrome Web Store & Microsoft Edge Add-ons)
 
-Quick Notes v**1.8.1** (see `manifest.json`). Worker API: `https://quick-notes-pro.apiworkersdev.workers.dev` (not bundled in the zip).
+Quick Notes v**1.8.2** (see `manifest.json`). Worker API: `https://quick-notes-pro.apiworkersdev.workers.dev` (not bundled in the zip).
 
 **Build the ZIP with `npm run build:zip`** — it packs an explicit include list and refuses to overwrite an existing version. Then `npm run check:zip` to validate it. To prove the packaged artifact actually runs (not just the working tree), extract it and point the E2E suite at it:
 
 ```powershell
-Expand-Archive quick-notes-v1.8.1.zip -DestinationPath $env:TEMP\qn-check -Force
+Expand-Archive quick-notes-v1.8.2.zip -DestinationPath $env:TEMP\qn-check -Force
 $env:QN_EXTENSION_PATH = "$env:TEMP\qn-check"; npm run test:extension:e2e
 ```
 
@@ -15,7 +15,7 @@ $env:QN_EXTENSION_PATH = "$env:TEMP\qn-check"; npm run test:extension:e2e
 
 ## How to verify (maintainer)
 
-1. `manifest.json` → `version` is **1.8.1**, no `homepage_url` (optional; use GitHub Pages `index.html` if hosted).
+1. `manifest.json` → `version` is **1.8.2**, no `homepage_url` (optional; use GitHub Pages `index.html` if hosted).
 2. Build zip (below) → load unpacked from extracted folder OR upload zip in [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
 3. Privacy policy URL returns **200** over HTTPS (see [Privacy policy URL](#privacy-policy-url)).
 4. Worker: `STRIPE_ALLOWLIST=""` in `workers/wrangler.toml` and `wrangler secret put STRIPE_SECRET_KEY` set → `cd workers && wrangler deploy`.
@@ -30,10 +30,10 @@ Use this when Quick Notes is **already live** on the Chrome Web Store. You are p
 
 | File | Field | Value |
 |------|--------|--------|
-| `manifest.json` | `version` | **1.8.1** (was 1.8.0) |
-| `package.json` | `version` | **1.8.1** (keep in sync) |
+| `manifest.json` | `version` | **1.8.2** (was 1.8.1) |
+| `package.json` | `version` | **1.8.2** (keep in sync) |
 
-Version 1.8.1 adds onboarding, language controls and sharing. See [the launch playbook](marketing/README.md).
+Version 1.8.2 introduces the Index Cards UI redesign (light paper and dark desk), relevance-ranked search, faster large lists, pinned-note contrast, full 7-language coverage, reminder/export fixes, and Worker security hardening (deploy `workers/` separately). See [the launch playbook](marketing/README.md).
 
 Manifest `version` must be **strictly higher** than the version currently published in the dashboard.
 
@@ -50,14 +50,14 @@ See `docs/STRIPE_RESTORE.md` for secrets and smoke-testing **Restore purchase**.
 
 ### Build upload zip
 
-Same contents and exclusions as [§2 Build upload zip](#2-build-upload-zip). Output filename should match the version, e.g. `quick-notes-v1.8.1.zip`.
+Same contents and exclusions as [§2 Build upload zip](#2-build-upload-zip). Output filename should match the version, e.g. `quick-notes-v1.8.2.zip`.
 
 ### Upload in Developer Dashboard
 
 1. Open [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
 2. Select the existing **Quick Notes** item (do **not** create a new listing).
 3. Go to **Package** (or **Build** → **Upload new package**, depending on UI).
-4. **Upload** `quick-notes-v1.8.1.zip`.
+4. **Upload** `quick-notes-v1.8.2.zip`.
 5. In **What's new**, paste the English text from [`RELEASE_NOTES.md`](../RELEASE_NOTES.md) (v1.8.2 block).
 6. **Privacy policy:** change the URL only if collection/sharing practices changed; otherwise leave as-is.
 7. **Permissions:** if `manifest.json` permissions did not change, justification text usually stays the same; Google may still re-review host/content scripts.
@@ -76,7 +76,7 @@ Same contents and exclusions as [§2 Build upload zip](#2-build-upload-zip). Out
 
 ### Pre-upload checklist (update)
 
-- [ ] `manifest.json` / `package.json` version = **1.8.1**
+- [ ] `manifest.json` / `package.json` version = **1.8.2**
 - [ ] Worker deployed if restore/API changed (`wrangler deploy`)
 - [ ] Zip built; no `node_modules`, `.env`, `wrangler.toml`, or secrets inside
 - [ ] Smoke test on clean profile (restore, backup download, multi-line note, reminder)
@@ -205,7 +205,7 @@ Run on a **clean Chrome profile** (or incognito guest with only this extension):
 
 ### Privacy & policy
 
-- [ ] Settings footer shows version **1.8.1** (matches manifest)
+- [ ] Settings footer shows version **1.8.2** (matches manifest)
 - [ ] Privacy link opens `privacy.html`
 - [ ] Dashboard privacy URL matches hosted policy
 

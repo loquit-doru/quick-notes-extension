@@ -143,14 +143,14 @@
             </select>
           </div>
           <div class="color-swatches" id="colorSwatches" role="radiogroup" aria-label="Note color">
-            <button type="button" class="color-swatch" data-swatch="" aria-checked="true" title="No color" aria-label="No color"></button>
-            <button type="button" class="color-swatch" data-swatch="mint" aria-checked="false" title="Mint" aria-label="Mint"></button>
-            <button type="button" class="color-swatch" data-swatch="amber" aria-checked="false" title="Amber" aria-label="Amber"></button>
-            <button type="button" class="color-swatch" data-swatch="rose" aria-checked="false" title="Rose" aria-label="Rose"></button>
-            <button type="button" class="color-swatch" data-swatch="sky" aria-checked="false" title="Sky" aria-label="Sky"></button>
-            <button type="button" class="color-swatch" data-swatch="iris" aria-checked="false" title="Iris" aria-label="Iris"></button>
+            <button type="button" class="color-swatch" role="radio" tabindex="0" data-swatch="" aria-checked="true" title="No color" aria-label="No color"></button>
+            <button type="button" class="color-swatch" role="radio" tabindex="-1" data-swatch="mint" aria-checked="false" title="Mint" aria-label="Mint"></button>
+            <button type="button" class="color-swatch" role="radio" tabindex="-1" data-swatch="amber" aria-checked="false" title="Amber" aria-label="Amber"></button>
+            <button type="button" class="color-swatch" role="radio" tabindex="-1" data-swatch="rose" aria-checked="false" title="Rose" aria-label="Rose"></button>
+            <button type="button" class="color-swatch" role="radio" tabindex="-1" data-swatch="sky" aria-checked="false" title="Sky" aria-label="Sky"></button>
+            <button type="button" class="color-swatch" role="radio" tabindex="-1" data-swatch="iris" aria-checked="false" title="Iris" aria-label="Iris"></button>
           </div>
-          <label class="note-color"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-palette"/></svg><select id="noteColor" aria-label="Note color"></select></label>
+          <label class="note-color" hidden aria-hidden="true"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-palette"/></svg><select id="noteColor" tabindex="-1" aria-hidden="true"></select></label>
         </div>
         <!-- Reminder Bar -->
         <div class="reminder-bar" id="reminderBar" style="display: none;">
@@ -349,7 +349,7 @@
             </select>
           </div>
           <details id="news"><summary>What’s new <span id="newsNumber"></span></summary>
-            <p>Search ranks results by relevance, large lists open faster, pinned notes stand out and every message is translated.</p>
+            <p>New Index Cards look (light paper &amp; dark desk), relevance-ranked search, faster large lists, standout pinned notes and full translations.</p>
           </details>
           <details><summary>Quick tour</summary><ol id="tourSummary"></ol></details>
           <div class="community-actions">

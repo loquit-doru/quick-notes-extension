@@ -7,21 +7,21 @@ Copy the matching block into **Developer Dashboard → Quick Notes → Package �
 ## v1.8.2 — paste into dashboard (English)
 
 ```
+• New Index Cards design in light archival paper and dark desk mode, with accessible color swatches
 • Search ranks results — a note titled "Invoice" now comes before one that mentions it in passing
-• Opens about twice as fast with a large collection
-• Pinned notes stand out in the list, and the list shows when there is more below
+• Opens about twice as fast with a large collection, and pinned notes stand out in the list
 • Every message is translated in German, Spanish, French, Italian, Portuguese and Romanian
-• Fixed: hidden formatting matched searches, and the licence screen showed Romanian to everyone
+• Fixes: local-time reminders, line breaks in exports, and hidden formatting matching searches
 ```
 
 ## v1.8.2 — Romanian (pentru suport / notele tale)
 
 ```
+• Aspect nou tip fișe Index Cards (hârtie deschisă și birou închis), cu bulinuțe de culoare accesibile din tastatură
 • Căutarea ordonează după relevanță — notița numită „Factură” iese înaintea celei care o pomenește în treacăt
-• Se deschide cam de două ori mai repede când ai multe notițe
-• Notițele fixate se disting în listă, iar lista arată când mai e conținut dedesubt
+• Se deschide cam de două ori mai repede când ai multe notițe, iar notițele fixate se disting clar în listă
 • Toate mesajele sunt traduse în germană, spaniolă, franceză, italiană, portugheză și română
-• Corecții: formatarea invizibilă se potrivea la căutare, iar ecranul licenței arăta română tuturor
+• Corecții: memento-uri pe ora locală, rânduri păstrate la export și formatarea invizibilă eliminată din căutare
 ```
 
 

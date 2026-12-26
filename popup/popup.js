@@ -1895,9 +1895,15 @@ function syncEditorColorUI(value) {
   if (color) color.parentElement.dataset.color = value;
   const area = document.querySelector('.writing-area');
   if (area) area.dataset.color = value;
-  document.querySelectorAll('.color-swatch').forEach((btn) => {
-    btn.setAttribute('aria-checked', String(btn.dataset.swatch === value));
+  const buttons = Array.from(document.querySelectorAll('.color-swatch'));
+  let matched = false;
+  buttons.forEach((btn) => {
+    const active = btn.dataset.swatch === value;
+    if (active) matched = true;
+    btn.setAttribute('aria-checked', String(active));
+    btn.tabIndex = active ? 0 : -1;
   });
+  if (!matched && buttons[0]) buttons[0].tabIndex = 0;
 }
 
 function syncToolbarState() {
@@ -1925,12 +1931,30 @@ function setupToolbar() {
   });
   const swatches = document.getElementById('colorSwatches');
   if (swatches) {
+    const selectSwatch = (btn, moveFocus = false) => {
+      color.value = btn.dataset.swatch || '';
+      syncEditorColorUI(color.value);
+      if (moveFocus) btn.focus();
+      scheduleAutoSave();
+    };
     swatches.addEventListener('click', (e) => {
       const btn = e.target.closest('.color-swatch');
       if (!btn) return;
-      color.value = btn.dataset.swatch || '';
-      syncEditorColorUI(color.value);
-      scheduleAutoSave();
+      selectSwatch(btn);
+    });
+    swatches.addEventListener('keydown', (e) => {
+      const buttons = Array.from(swatches.querySelectorAll('.color-swatch'));
+      const idx = buttons.indexOf(e.target.closest('.color-swatch'));
+      if (idx < 0 || !buttons.length) return;
+      let nextIdx = -1;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextIdx = (idx + 1) % buttons.length;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') nextIdx = (idx - 1 + buttons.length) % buttons.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = buttons.length - 1;
+      if (nextIdx >= 0) {
+        e.preventDefault();
+        selectSwatch(buttons[nextIdx], true);
+      }
     });
   }
   document.getElementById('historyBtn').addEventListener('click', openHistory);

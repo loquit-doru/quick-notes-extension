@@ -1,19 +1,16 @@
-# Quick Notes 1.8.1
+# Quick Notes 1.8.2
 
 Extensie Manifest V3 pentru notițe locale. Interfața folosește JavaScript fără framework. Baza de date QuickNotesDB v6 păstrează notițele, schițele, istoricul, folderele și coșul.
 
+- Interfața folosește tema **Index Cards** (hârtie deschisă `#e9e6dd`/`#fdfcf8` și birou închis `#161a17`/`#212723`, accente `#1b4d3a`/`#9bd0b6`, highlighter `#f7e49c`, titluri Georgia serif) în popup și side panel.
 - Setările de aspect includ tema sistemului, tema deschisă sau închisă și două densități ale listei. Instalările noi urmăresc tema sistemului.
-- Lista afișează culori opționale, progresul sarcinilor și acțiuni pentru copiere, fixare și mutare în coș cu anulare.
-- Editorul păstrează formatarea sub zona de scriere. Esc închide modul Focus și revine la editare.
-
-- Quick Add acceptă text înainte de terminarea verificării online a licenței.
-- Meniul contextual salvează textul selectat în Inbox. Alegerea folderului este disponibilă în Pro și trial, cu excepția profilurilor protejate prin PIN.
-- Previzualizarea și copierea păstrează caracterele speciale din selecție, inclusiv pentru notițele salvate anterior.
-- Panoul lateral se deschide din antetul extensiei. Lista se actualizează între ferestre.
-- Editorul oferă sarcini cu bifă și până la 20 de versiuni locale pentru fiecare notiță.
-- Backupul automat Pro rulează în fundal. Copiile conțin notițe, sarcini și foldere. Istoricul și coșul rămân pe dispozitiv.
-
-- Versiunea 1.8.1 include un ghid la primul acces, noutăți, distribuirea linkului și sugestii prin email. Interfața principală și listările sunt disponibile în șapte limbi. Nu adaugă permisiuni sau telemetrie externă.
-- Site-ul Next.js conține o demonstrație în memorie, un clip de 30 s, prețuri, FAQ și cinci ghiduri. Materialele de promovare sunt în docs/marketing. Publicarea este separată.
+- Lista afișează culori opționale, progresul sarcinilor, notițe fixate reliefate, indicator de conținut dedesubt și acțiuni pentru copiere, fixare și mutare în coș cu anulare.
+- Editorul folosește un singur control accesibil de culoare (`role="radiogroup"` cu bulinuțe `role="radio"`, `tabindex` dinamic și navigare cu săgeți), păstrează formatarea sub zona de scriere și iese din modul Focus cu Esc.
+- Căutarea ordonează rezultatele după relevanță (titlu înainte de conținut, fără potriviri pe HTML ascuns) cu evidențiere `<mark>`.
+- Memento-urile folosesc ora locală și se sincronizează cu IndexedDB; exporturile păstrează salturile de linie; importurile validează protocoalele URL și rulează atomic.
+- Workerul Stripe/licențe (`workers/src/index.js`) verifică semnătura webhookului, acordă Pro doar pe evenimente plătite și limitează rata per email și per IP. **Atenție:** versiunea publicată încă rulează cod vechi (webhook stub) până la `wrangler login` + `wrangler deploy`.
+- Quick Add acceptă text înainte de terminarea verificării online a licenței; meniul contextual salvează textul selectat în Inbox; panoul lateral se actualizează între ferestre; până la 20 de versiuni locale per notiță; backup automat Pro în fundal.
+- Toate mesajele sunt traduse în șapte limbi (EN, DE, ES, FR, IT, PT, RO), inclusiv „What's new” actualizat pentru Index Cards.
+- Site-ul Next.js (`https://getquicknotes.vercel.app`) este publicat pe tema **Index Cards**, cu demonstrație în memorie, 5 capturi reale regenerate, promo tiles și clipuri video noi `30fps` fără tremur (`landing/public/assets/quick-notes/quick-notes.mp4`, `screenshots/quick-notes-shorts.mp4`).
 
 [[wiki/quick-notes/_index|Documentație tehnică]]
