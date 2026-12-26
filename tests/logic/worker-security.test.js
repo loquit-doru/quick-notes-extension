@@ -122,3 +122,60 @@ describe('stripe restore rate limiting', () => {
     assert.equal((await blocked.json()).code, 'rate_limited');
   });
 });
+
+describe('stripe email verification queries', () => {
+  it('uses valid Stripe endpoints and matches Checkout Session line items without calling removed search routes', async () => {
+    const seenUrls = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => {
+      const s = String(url);
+      seenUrls.push(s);
+      if (s.includes('/v1/checkout/sessions') && s.includes('customer_details')) {
+        return new Response(JSON.stringify({
+          data: [{
+            id: 'cs_live_1',
+            object: 'checkout.session',
+            payment_status: 'paid',
+            currency: 'eur',
+            amount_total: 299,
+            customer_details: { email: 'buyer@example.com' },
+            line_items: { data: [{ description: 'Quick Notes Pro' }] }
+          }]
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ data: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    };
+    try {
+      const { env } = makeEnv({ STRIPE_SECRET_KEY: 'sk_test_fake123' });
+      const res = await worker.fetch(postJson('/activate-stripe', { extensionId: 'qn_ok', email: 'buyer@example.com' }, '203.0.113.55'), env);
+      const body = await res.json();
+      assert.equal(res.status, 200);
+      assert.equal(body.success, true);
+      assert.ok(seenUrls.some((u) => u.includes('/v1/checkout/sessions?') && u.includes('expand%5B%5D=data.line_items')));
+      assert.ok(!seenUrls.some((u) => u.includes('/checkout/sessions/search')));
+      assert.ok(!seenUrls.some((u) => u.includes('/charges/search')));
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('uses receipt_email for payment_intents search and customers/search on fallback', async () => {
+    const seenUrls = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => {
+      seenUrls.push(String(url));
+      return new Response(JSON.stringify({ data: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    };
+    try {
+      const { env } = makeEnv({ STRIPE_SECRET_KEY: 'sk_test_fake123' });
+      const res = await worker.fetch(postJson('/activate-stripe', { extensionId: 'qn_miss', email: 'miss@example.com' }, '203.0.113.56'), env);
+      assert.equal((await res.json()).success, false);
+      assert.ok(seenUrls.some((u) => u.includes('/v1/payment_intents/search') && u.includes('receipt_email%3A')));
+      assert.ok(seenUrls.some((u) => u.includes('/v1/customers/search') && u.includes('email%3A')));
+      assert.ok(!seenUrls.some((u) => u.includes('/checkout/sessions/search')));
+      assert.ok(!seenUrls.some((u) => u.includes('/charges/search')));
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});

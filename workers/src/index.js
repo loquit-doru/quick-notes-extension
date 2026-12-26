@@ -712,28 +712,46 @@ async function verifyStripeCustomerEmail(email, secretKey, extensionId) {
     return false;
   }
 
-  const chargeQuery = `email:'${safeEmail}' AND status:'succeeded'`;
-  const charges = await stripeApiSearch('charges', chargeQuery, key);
-  stripeLog('charges.search', { count: charges.length });
-  if (findQuickNotesPayment(charges, extensionId, 'charges.search')) return true;
+  // 1. Checkout Sessions filtered by customer_details[email] (Stripe has no /checkout/sessions/search endpoint).
+  const directSessions = await stripeApiGet('checkout/sessions', key, {
+    'customer_details[email]': email,
+    limit: '25',
+    'expand[]': 'data.line_items',
+  });
+  if (directSessions?.data) {
+    stripeLog('checkout.sessions.list(email)', { count: directSessions.data.length });
+    if (findQuickNotesPayment(directSessions.data, extensionId, 'checkout.sessions.list(email)')) {
+      return true;
+    }
+  }
 
-  const piQuery = `email:'${safeEmail}' AND status:'succeeded'`;
+  // 2. PaymentIntents Search using receipt_email (Stripe PaymentIntent search has no top-level email field).
+  const piQuery = `receipt_email:'${safeEmail}' AND status:'succeeded'`;
   const intents = await stripeApiSearch('payment_intents', piQuery, key);
   stripeLog('payment_intents.search', { count: intents.length });
   if (findQuickNotesPayment(intents, extensionId, 'payment_intents.search')) return true;
 
-  const sessionQueries = [
-    `customer_email:'${safeEmail}'`,
-    `customer_details.email:'${safeEmail}'`,
-  ];
-  for (const q of sessionQueries) {
-    const sessions = await stripeApiSearch('checkout/sessions', q, key);
-    stripeLog('checkout.sessions.search', { query: q, count: sessions.length });
-    if (findQuickNotesPayment(sessions, extensionId, 'checkout.sessions.search')) return true;
+  // 3. Customers Search (case-insensitive) + Customers list fallback.
+  const searchedCustomers = await stripeApiSearch('customers', `email:'${safeEmail}'`, key, 10);
+  stripeLog('customers.search', { count: searchedCustomers.length });
+  const customerData = await stripeApiGet('customers', key, { email, limit: '10' });
+  const listedCustomers = customerData?.data || [];
+  stripeLog('customers.list', { count: listedCustomers.length });
+
+  const seenCustomerIds = new Set();
+  for (const customer of [...searchedCustomers, ...listedCustomers]) {
+    if (!customer?.id || seenCustomerIds.has(customer.id)) continue;
+    seenCustomerIds.add(customer.id);
+    if (await customerHasQuickNotesPayment(customer.id, key, extensionId)) {
+      stripeLog('match via customer', { customerId: customer.id });
+      return true;
+    }
   }
 
+  // 4. Recent Checkout Sessions fallback (handles mixed-case emails not matched by exact filter).
   const listedSessions = await stripeApiGet('checkout/sessions', key, {
     limit: '25',
+    'expand[]': 'data.line_items',
   });
   if (listedSessions?.data) {
     const emailSessions = listedSessions.data.filter((s) => {
@@ -750,21 +768,20 @@ async function verifyStripeCustomerEmail(email, secretKey, extensionId) {
     }
   }
 
-  const customerData = await stripeApiGet('customers', key, { email, limit: '10' });
-  const customers = customerData?.data || [];
-  stripeLog('customers.list', { count: customers.length });
-  for (const customer of customers) {
-    if (await customerHasQuickNotesPayment(customer.id, key, extensionId)) {
-      stripeLog('match via customers.list', { customerId: customer.id });
-      return true;
-    }
-  }
-
   stripeLog('no match', { email });
   return false;
 }
 
 async function customerHasQuickNotesPayment(customerId, secretKey, extensionId) {
+  const sessionData = await stripeApiGet('checkout/sessions', secretKey, {
+    customer: customerId,
+    limit: '20',
+    'expand[]': 'data.line_items',
+  });
+  if (sessionData?.data?.length && findQuickNotesPayment(sessionData.data, extensionId, 'customer.checkout_sessions')) {
+    return true;
+  }
+
   const piData = await stripeApiGet('payment_intents', secretKey, {
     customer: customerId,
     limit: '20',
