@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
-import { CHROME_WEB_STORE_URL, EDGE_ADDONS_URL } from "@/lib/site";
+import {
+  CHROME_WEB_STORE_URL,
+  EDGE_ADDONS_URL,
+  FIREFOX_ADDONS_URL,
+} from "@/lib/site";
 
 function StoreLink({
   href,
@@ -39,6 +43,13 @@ const edgeIcon = (
   </svg>
 );
 
+const firefoxIcon = (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="9.2" />
+    <path d="M12 2.8c2.6 2.1 4.1 4.6 3.5 7.4-.5 2.4-2.4 3.5-3.9 3.1-1.6-.4-2.4-2-1.8-3.6-2.2 1.2-3.4 3.7-2.6 6.2.8 2.6 3.3 4.3 6.2 4.1 3.7-.2 6.8-3 7.2-6.7" />
+  </svg>
+);
+
 export function StoreButtons({
   layout = "row",
 }: {
@@ -57,6 +68,12 @@ export function StoreButtons({
         label="Add to Edge"
         className="store-btn store-secondary"
         icon={edgeIcon}
+      />
+      <StoreLink
+        href={FIREFOX_ADDONS_URL}
+        label="Add to Firefox"
+        className="store-btn store-secondary"
+        icon={firefoxIcon}
       />
     </div>
   );

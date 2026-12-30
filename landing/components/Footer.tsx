@@ -2,6 +2,7 @@ import {
   CHROME_WEB_STORE_URL,
   CONTACT_MAILTO,
   EDGE_ADDONS_URL,
+  FIREFOX_ADDONS_URL,
   site,
 } from "@/lib/site";
 
@@ -40,6 +41,7 @@ export function Footer() {
         >
           <FooterLink href={CHROME_WEB_STORE_URL} label="Chrome Web Store" />
           <FooterLink href={EDGE_ADDONS_URL} label="Microsoft Edge Add-ons" />
+          <FooterLink href={FIREFOX_ADDONS_URL} label="Firefox Add-ons" />
           <FooterLink href={site.urls.privacy} label="Privacy Policy" />
           <a
             href={CONTACT_MAILTO}
@@ -50,8 +52,8 @@ export function Footer() {
         </nav>
       </div>
       <p className="mx-auto mt-10 max-w-6xl px-5 text-center text-xs text-slate-400/80 lg:px-8">
-        © {new Date().getFullYear()} {site.name}. Works in Chromium-based
-        browsers including Chrome and Edge.
+        © {new Date().getFullYear()} {site.name}. Available for Chrome,
+        Edge, and Firefox.
       </p>
     </footer>
   );

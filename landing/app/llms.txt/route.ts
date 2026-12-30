@@ -13,6 +13,7 @@ export function GET() {
     "- [Overview and interactive demo](" + SITE_URL + "/)",
     "- [Chrome Web Store](" + site.urls.chrome + ")",
     "- [Microsoft Edge Add-ons](" + site.urls.edge + ")",
+    "- [Firefox Add-ons](" + site.urls.firefox + ")",
     "- [Privacy](" + site.urls.privacy + ")",
     "", "## Guides", "", ...links, ""
   ].join("\n"), {headers:{"Content-Type":"text/plain; charset=utf-8"}});

@@ -1,8 +1,8 @@
 # Quick Notes
 
-An offline notepad for Chrome and Microsoft Edge. Write in your browser without creating an account.
+An offline notepad for Chrome, Microsoft Edge, and Firefox. Write in your browser without creating an account.
 
-[Try the interactive demo](https://getquicknotes.vercel.app/?utm_source=github&utm_medium=readme&utm_campaign=clip181#demo) · [Chrome Web Store](https://chromewebstore.google.com/detail/quick-notes/nompejhpnnehhnedkgklfgpdgcfhkfem) · [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/quick-notes/bpflnjinelkgbnbbjjddggnahdjhmadn)
+[Try the interactive demo](https://getquicknotes.vercel.app/?utm_source=github&utm_medium=readme&utm_campaign=clip181#demo) · [Chrome Web Store](https://chromewebstore.google.com/detail/quick-notes/nompejhpnnehhnedkgklfgpdgcfhkfem) · [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/quick-notes/bpflnjinelkgbnbbjjddggnahdjhmadn) · [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/quick-notes-web-clipper/)
 
 ## Save the quote. Keep the source.
 

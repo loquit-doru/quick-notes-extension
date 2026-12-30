@@ -14,6 +14,8 @@ const CHROME_STORE_URL =
   'https://chromewebstore.google.com/detail/quick-notes/nompejhpnnehhnedkgklfgpdgcfhkfem';
 const EDGE_STORE_URL =
   'https://microsoftedge.microsoft.com/addons/detail/quick-notes/bpflnjinelkgbnbbjjddggnahdjhmadn';
+const FIREFOX_STORE_URL =
+  'https://addons.mozilla.org/en-US/firefox/addon/quick-notes-web-clipper/';
 const CONTACT_MAILTO = 'mailto:quicknotes.extension@gmail.com';
 
 const errors = [];
@@ -42,6 +44,12 @@ if (!src.includes(EDGE_STORE_URL)) {
   fail('site.ts missing Edge Add-ons URL');
 } else {
   ok('Edge Add-ons URL in site.ts');
+}
+
+if (!src.includes(FIREFOX_STORE_URL)) {
+  fail('site.ts missing Firefox Add-ons URL');
+} else {
+  ok('Firefox Add-ons URL in site.ts');
 }
 
 if (!src.includes('quicknotes.extension@gmail.com')) {
@@ -86,6 +94,8 @@ if (htmlPath && existsSync(htmlPath)) {
   else ok('Built HTML has Chrome store link');
   if (!html.includes(EDGE_STORE_URL)) fail('Built HTML missing Edge store link');
   else ok('Built HTML has Edge store link');
+  if (!html.includes(FIREFOX_STORE_URL)) fail('Built HTML missing Firefox store link');
+  else ok('Built HTML has Firefox store link');
   if (!html.includes(CONTACT_MAILTO)) fail('Built HTML missing contact mailto');
   else ok('Built HTML has contact mailto');
   if (!html.includes('Add to Chrome')) fail('Built HTML missing "Add to Chrome" CTA');

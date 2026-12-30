@@ -40,7 +40,7 @@ const strengths = [
 const questions = [
   [
     "Can I use Quick Notes without an account?",
-    "Yes. Create, edit and read notes offline in the same Chrome or Edge profile. Pro payment and license services may require internet access and an email address.",
+    "Yes. Create, edit and read notes offline in the same Chrome, Edge or Firefox profile. Pro payment and license services may require internet access and an email address.",
   ],
   [
     "Does it save every page I visit?",
@@ -70,9 +70,9 @@ const schema = {
       url: SITE_URL,
       operatingSystem: "Desktop",
       applicationCategory: "ProductivityApplication",
-      browserRequirements: "Chrome or Microsoft Edge",
+      browserRequirements: "Chrome, Microsoft Edge, or Firefox",
       image: SITE_URL + "/assets/quick-notes/screenshot-1.png",
-      installUrl: [site.urls.chrome, site.urls.edge],
+      installUrl: [site.urls.chrome, site.urls.edge, site.urls.firefox],
       offers: [
         { "@type": "Offer", name: "Free", price: 0, priceCurrency: "USD" },
         { "@type": "Offer", name: "Pro", price: 2.99, priceCurrency: "USD" },
@@ -130,7 +130,7 @@ export default function Home() {
               note — no account required.
             </p>
             <StoreButtons />
-            <small>10 active notes free · Chrome &amp; Edge · Local IndexedDB storage</small>
+            <small>10 active notes free · Chrome, Edge &amp; Firefox · Local IndexedDB storage</small>
           </div>
           <ClipDemo />
         </div>
@@ -251,7 +251,7 @@ export default function Home() {
         <section className="night install" id="install">
           <div className="wrap">
             <h2>Keep your next good find.</h2>
-            <p>Free to install on Chrome and Microsoft Edge. No sign-up, no cloud lock-in.</p>
+            <p>Free to install on Chrome, Microsoft Edge and Firefox. No sign-up, no cloud lock-in.</p>
             <StoreButtons />
           </div>
         </section>

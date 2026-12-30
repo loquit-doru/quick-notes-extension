@@ -4,6 +4,8 @@ const CHROME_STORE_URL =
   'https://chromewebstore.google.com/detail/quick-notes/nompejhpnnehhnedkgklfgpdgcfhkfem';
 const EDGE_STORE_URL =
   'https://microsoftedge.microsoft.com/addons/detail/quick-notes/bpflnjinelkgbnbbjjddggnahdjhmadn';
+const FIREFOX_STORE_URL =
+  'https://addons.mozilla.org/en-US/firefox/addon/quick-notes-web-clipper/';
 const CONTACT_MAILTO = 'mailto:quicknotes.extension@gmail.com';
 
 test.describe('Quick Notes landing page', () => {
@@ -26,6 +28,12 @@ test.describe('Quick Notes landing page', () => {
     const edge = page.getByRole('link', { name: /Add to Edge/i }).first();
     await expect(edge).toHaveAttribute('href', EDGE_STORE_URL);
     await expect(edge).toHaveAttribute('target', '_blank');
+  });
+
+  test('Add to Firefox link points to Mozilla Add-ons', async ({ page }) => {
+    const firefox = page.getByRole('link', { name: /Add to Firefox/i }).first();
+    await expect(firefox).toHaveAttribute('href', FIREFOX_STORE_URL);
+    await expect(firefox).toHaveAttribute('target', '_blank');
   });
 
   test('Privacy Policy link is present and valid', async ({ page }) => {
@@ -95,6 +103,7 @@ test('all guides have canonical links, sitemap entries and both stores',async ({
     await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href',new RegExp(path+'$'));
     await expect(page.locator('article h2')).toHaveCount(3);
     await expect(page.getByText('Add to Edge')).toHaveAttribute('href', EDGE_STORE_URL);
+    await expect(page.getByText('Add to Firefox')).toHaveAttribute('href', FIREFOX_STORE_URL);
     await expect(page.getByText('Add to Chrome')).toHaveAttribute('href',CHROME_STORE_URL);
   }
 });

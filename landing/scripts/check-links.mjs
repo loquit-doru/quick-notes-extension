@@ -12,9 +12,11 @@ const want = links.filter(
   (l) =>
     l.text.includes("Chrome") ||
     l.text.includes("Edge") ||
+    l.text.includes("Firefox") ||
     l.text === "Contact" ||
     l.href.includes("chromewebstore") ||
     l.href.includes("microsoftedge") ||
+    l.href.includes("addons.mozilla.org") ||
     l.href.startsWith("mailto:")
 );
 
@@ -27,6 +29,7 @@ for (const l of want) {
 console.log(`\n#install placeholders: ${links.filter((l) => l.href === "#install").length}`);
 console.log(`chromewebstore hrefs: ${links.filter((l) => l.href.includes("chromewebstore")).length}`);
 console.log(`microsoftedge hrefs: ${links.filter((l) => l.href.includes("microsoftedge")).length}`);
+console.log(`mozilla hrefs: ${links.filter((l) => l.href.includes("addons.mozilla.org")).length}`);
 console.log(`mailto contact: ${links.filter((l) => l.href === "mailto:quicknotes.extension@gmail.com").length}`);
 console.log(`Contains "Add to Chrome" text: ${html.includes("Add to Chrome")}`);
 console.log(`Contains target="_blank" on store links: ${html.includes('target="_blank"')}`);

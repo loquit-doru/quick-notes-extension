@@ -142,7 +142,7 @@
 .qn .stores {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   margin: 26px 0 12px;
 }
 
@@ -154,11 +154,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: 8px;
   min-height: 46px;
-  padding: 0 20px;
+  padding: 0 16px;
   border-radius: 11px;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 600;
   white-space: nowrap;
   transition: transform 140ms ease, background 140ms ease, border-color 140ms ease;

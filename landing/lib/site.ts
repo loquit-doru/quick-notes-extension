@@ -5,6 +5,9 @@ export const CHROME_WEB_STORE_URL =
 export const EDGE_ADDONS_URL =
   "https://microsoftedge.microsoft.com/addons/detail/quick-notes/bpflnjinelkgbnbbjjddggnahdjhmadn" as const;
 
+export const FIREFOX_ADDONS_URL =
+  "https://addons.mozilla.org/en-US/firefox/addon/quick-notes-web-clipper/" as const;
+
 export const CONTACT_MAILTO = "mailto:quicknotes.extension@gmail.com" as const;
 
 /**
@@ -21,13 +24,14 @@ export const SITE_URL = rawSiteUrl.endsWith("/")
 
 export const site = {
   name: "Quick Notes",
-  title: "Quick Notes – Offline Notepad & Web Clipper for Chrome and Edge",
+  title: "Quick Notes – Offline Notepad & Web Clipper for Chrome, Edge & Firefox",
   description:
     "Save selected text with a source link. Write offline, add tasks in the side panel and export your notes. Free for 10 active notes. No account needed.",
   tagline: "Capture fast • Stay local • Upgrade only if needed",
   urls: {
     chrome: CHROME_WEB_STORE_URL,
     edge: EDGE_ADDONS_URL,
+    firefox: FIREFOX_ADDONS_URL,
     privacy: process.env.NEXT_PUBLIC_PRIVACY_POLICY_URL ?? `${SITE_URL}/privacy`,
     contactEmail: "quicknotes.extension@gmail.com",
   },

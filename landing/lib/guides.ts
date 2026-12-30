@@ -1,7 +1,7 @@
 export const guides = [
   {
     slug:"save-selected-text", title:"How to save selected text with the original link",
-    intro:"Use the right-click menu to keep a quote and its source together in Chrome or Edge.",
+    intro:"Use the right-click menu to keep a quote and its source together in Chrome, Edge or Firefox.",
     steps:[
       ["Choose what to keep","Open Quick Notes and go to Settings → Context. Turn on Include Page Context if you want to save the page title and URL. Turn it off before clipping a page with private information in its address."],
       ["Clip the passage","Select a sentence on a regular web page, right-click it and choose Save to Quick Notes. If a folder submenu appears, choose the general save action. Check Inbox for the new note."],
@@ -9,7 +9,7 @@ export const guides = [
     ]
   },
   {
-    slug:"side-panel", title:"Take notes in the Chrome or Edge side panel",
+    slug:"side-panel", title:"Take notes in the Chrome, Edge or Firefox side panel",
     intro:"Keep an editor beside the page while working through a tutorial or comparing sources.",
     steps:[
       ["Make space for your notes","Open a regular web page. Click the Quick Notes icon, then the side panel button beside the name. If the button is missing, check that your desktop browser supports extension side panels."],

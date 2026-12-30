@@ -13,6 +13,7 @@ export const metadata: Metadata = {
     "private notes",
     "chrome extension",
     "edge extension",
+    "firefox extension",
   ],
   openGraph: {
     type: "website",
